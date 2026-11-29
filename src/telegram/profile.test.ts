@@ -1,5 +1,5 @@
-import type { User } from "@mtcute/node"
 import { describe, expect, it } from "vitest"
+import type { User } from "./mtcute.js"
 import { estimatedRegistration, registrationOf, seenOf } from "./profile.js"
 
 const seen = (status: string, lastOnline: Date | null = null) => seenOf({ status, lastOnline } as unknown as User)

@@ -1,6 +1,6 @@
-import { tl } from "@mtcute/node"
 import { bareCheck } from "@wirecat/cli-core"
 import { describe, expect, it, vi } from "vitest"
+import { tl } from "./mtcute.js"
 import { savedSenderOf, sendAsIdentities, sendAsPeer } from "./send-as.js"
 
 const me = { id: 1, displayName: "Owner" }

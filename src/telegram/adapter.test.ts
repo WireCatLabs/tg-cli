@@ -1,6 +1,5 @@
 import { mkdtempSync } from "node:fs"
 import { join } from "node:path"
-import { FileLocation, Long, MtPeerNotFoundError, MtTimeoutError, tl } from "@mtcute/node"
 import { errorObjectOf } from "@wirecat/cli-base"
 import { checkWords, type MessageEvent, REMOTE_WRITE } from "@wirecat/cli-core"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -13,8 +12,8 @@ import {
   TelegramAdapter,
   TRANSCRIBE_POLL_MS,
 } from "./adapter.js"
-
 import { albumRandomId } from "./albums.js"
+import { FileLocation, Long, MtPeerNotFoundError, MtTimeoutError, tl } from "./mtcute.js"
 
 type Handler = (value: unknown) => void
 
@@ -364,8 +363,8 @@ class FakeClient {
   destroy = async () => this.#record("destroy", [])
 }
 
-vi.mock("@mtcute/node", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@mtcute/node")>()
+vi.mock("./mtcute.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./mtcute.js")>()
   return {
     ...real,
     TelegramClient: function TelegramClient(options: unknown) {

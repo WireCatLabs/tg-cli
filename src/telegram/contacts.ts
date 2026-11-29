@@ -1,8 +1,8 @@
-import type { User } from "@mtcute/node"
 import { CliError } from "@wirecat/cli-base"
 import type { Member, PersonCard, PhoneBookEntry, ProfileFacts } from "@wirecat/cli-core"
 import type { Feature } from "./feature.js"
 import { toChat, toMember } from "./map.js"
+import type { User } from "./mtcute.js"
 import { toProfileFacts } from "./profile.js"
 
 const personOf = async ({ client, inputOf }: Feature, reference: string) => {

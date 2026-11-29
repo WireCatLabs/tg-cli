@@ -1,6 +1,6 @@
-import { thtml, type tl } from "@mtcute/node"
 import { CliError } from "@wirecat/cli-base"
 import { type FormattedText, type TextSpan, validateFormattedText } from "@wirecat/cli-core"
+import { thtml, type tl } from "./mtcute.js"
 
 const PLAIN: Partial<Record<tl.TypeMessageEntity["_"], TextSpan["type"]>> = {
   messageEntityBold: "bold",

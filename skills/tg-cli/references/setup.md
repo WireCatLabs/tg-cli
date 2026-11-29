@@ -45,9 +45,9 @@ Partial reads and downloads may exit `0`: inspect `complete`, `batch.failed` and
 
 ## Installation readiness
 
-Global npm installation installs this skill only with `TG_INSTALL_AGENT` set; `tg skill install --for all` does it later. On Windows,
-use the one-call installer from the installation guide: it repairs user and current-shell PATH,
-installs the skill even with disabled lifecycle scripts and verifies bare `tg`. Read `tg skill show`
+A global installation (`pnpm add -g @wirecat/tg-cli` or `npm install -g @wirecat/tg-cli`) installs no skill;
+`tg skill install --for all` does it. On Windows, use the one-call installer from the installation guide: it
+repairs user and current-shell PATH, installs the skill and verifies bare `tg`. Read `tg skill show`
 and verify your skill is loaded before login. If your process predates installation, refresh your
 shell PATH from the user/machine environment yourself; do not ask the user to edit PATH.
 

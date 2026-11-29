@@ -1,8 +1,8 @@
-import type { InputPeerLike, TelegramClient } from "@mtcute/node"
 import { type Chat, type ChatCard, type Page, pickChat } from "@wirecat/cli-core"
 import type { Feature } from "./feature.js"
 import { groupCount, membersOf } from "./groups.js"
 import { peerToChat, toChat, toMember } from "./map.js"
+import type { InputPeerLike, TelegramClient } from "./mtcute.js"
 
 const SAVED = new Set(["me", "self", "saved"])
 

@@ -1,7 +1,7 @@
-import { MtcuteError, type SentCode, tl, User } from "@mtcute/node"
 import type { AccountSession } from "@wirecat/cli-core"
 import type { Feature } from "./feature.js"
 import { type Account, toAccount, toAccountSession } from "./map.js"
+import { MtcuteError, type SentCode, tl, User } from "./mtcute.js"
 
 export interface LoginPrompts {
   method: "qr" | "phone"

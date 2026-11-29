@@ -1,7 +1,7 @@
-import { getBasicPeerType, getMarkedPeerId, PeersIndex, type TelegramClient, tl } from "@mtcute/node"
 import { CliError } from "@wirecat/cli-base"
 import type { CheckWords, SenderIdentity } from "@wirecat/cli-core"
 import type { Check } from "./feature.js"
+import { getBasicPeerType, getMarkedPeerId, PeersIndex, type TelegramClient, tl } from "./mtcute.js"
 
 type Client = Pick<TelegramClient, "getMe" | "getFullChat" | "resolvePeer" | "call">
 

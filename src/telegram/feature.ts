@@ -1,3 +1,7 @@
+import { CliError } from "@wirecat/cli-base"
+import { bareCheck, type CheckWords, type Message, type MessageHit, observedCounters } from "@wirecat/cli-core"
+import { toCliError, withCause } from "./errors.js"
+import { toMessage, toMessageHit } from "./map.js"
 import {
   getMarkedPeerId,
   type InputPeerLike,
@@ -6,11 +10,7 @@ import {
   type TelegramClient,
   Message as TgMessage,
   type tl,
-} from "@mtcute/node"
-import { CliError } from "@wirecat/cli-base"
-import { bareCheck, type CheckWords, type Message, type MessageHit, observedCounters } from "@wirecat/cli-core"
-import { toCliError, withCause } from "./errors.js"
-import { toMessage, toMessageHit } from "./map.js"
+} from "./mtcute.js"
 
 /** The commands a message sends a person to; the command layer names them in its own words. */
 export const CHECKS = [

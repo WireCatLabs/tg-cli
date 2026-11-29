@@ -1,3 +1,9 @@
+import { errorObjectOf } from "@wirecat/cli-base"
+import { bareCheck, failureContext } from "@wirecat/cli-core"
+import { describe, expect, it } from "vitest"
+import { TG } from "../app.js"
+import { backgroundError, toCliError } from "./errors.js"
+import { unknownIfUnanswered } from "./feature.js"
 import {
   MtArgumentError,
   MtcuteError,
@@ -8,13 +14,7 @@ import {
   MtTypeAssertionError,
   MtUnsupportedError,
   tl,
-} from "@mtcute/node"
-import { errorObjectOf } from "@wirecat/cli-base"
-import { bareCheck, failureContext } from "@wirecat/cli-core"
-import { describe, expect, it } from "vitest"
-import { TG } from "../app.js"
-import { backgroundError, toCliError } from "./errors.js"
-import { unknownIfUnanswered } from "./feature.js"
+} from "./mtcute.js"
 
 const rpc = (code: number, text: string, fields: Record<string, unknown> = {}) =>
   Object.assign(new tl.RpcError(code, text), fields)

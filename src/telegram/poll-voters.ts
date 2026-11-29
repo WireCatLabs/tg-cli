@@ -1,6 +1,6 @@
-import { PeersIndex, parsePeer, type TelegramClient, type tl } from "@mtcute/node"
 import type { Page, PollVote } from "@wirecat/cli-core"
 import { answerId, toMember } from "./map.js"
+import { PeersIndex, parsePeer, type TelegramClient, type tl } from "./mtcute.js"
 
 type Client = Pick<TelegramClient, "call" | "resolvePeer">
 

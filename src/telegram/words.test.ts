@@ -1,4 +1,3 @@
-import { tl } from "@mtcute/node"
 import { memoryKeyring } from "@wirecat/cli-base/testing"
 import { checkWords as wordsOf } from "@wirecat/cli-core"
 import type { Command } from "commander"
@@ -7,6 +6,7 @@ import { createProgram } from "../whole-program.js"
 import { pollClosed, toCliError } from "./errors.js"
 import { CHECKS, type Check, type Unanswered, unansweredText } from "./feature.js"
 import { answerJoinRequestOf } from "./join-requests.js"
+import { tl } from "./mtcute.js"
 import { resolveProxy } from "./proxy.js"
 import { sendAsPeer } from "./send-as.js"
 

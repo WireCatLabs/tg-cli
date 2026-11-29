@@ -1,8 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks"
-import { networkMiddlewares, type RpcCallMiddleware, type RpcCallMiddlewareContext, tl } from "@mtcute/node"
 import { CliError, isCliError } from "@wirecat/cli-base"
 import { bareCheck, currentAttempt, providerRequest, runEvent } from "@wirecat/cli-core"
 import { toCliError } from "./errors.js"
+import { networkMiddlewares, type RpcCallMiddleware, type RpcCallMiddlewareContext, tl } from "./mtcute.js"
 
 const SENDS = new Set([
   "messages.sendMessage",

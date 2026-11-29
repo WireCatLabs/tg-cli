@@ -2,9 +2,9 @@ import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
-import type { BaseSqliteStorage } from "@mtcute/node"
 import { expect, it, vi } from "vitest"
 import { TelegramAdapter } from "./adapter.js"
+import type { BaseSqliteStorage } from "./mtcute.js"
 
 const opened = vi.hoisted(() => [] as BaseSqliteStorage[])
 

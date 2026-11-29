@@ -1,27 +1,4 @@
 import { extname } from "node:path"
-import {
-  type ChatInviteLink,
-  type ChatMember,
-  type ChatPreview,
-  type DeleteMessageUpdate,
-  type Dialog,
-  type ForumTopic,
-  type FullChat,
-  getMarkedPeerId,
-  InputMedia,
-  type InputMediaLike,
-  type MessageMedia,
-  MessageReactions,
-  type Peer,
-  type PeerSender,
-  PeersIndex,
-  type RawUpdateInfo,
-  type TextWithEntities,
-  Message as TgMessage,
-  type Poll as TgPoll,
-  type tl,
-  type UploadedFile,
-} from "@mtcute/node"
 import { CliError } from "@wirecat/cli-base"
 import type {
   AccountSession,
@@ -50,6 +27,29 @@ import type {
   Upload,
 } from "@wirecat/cli-core"
 import { rulesOf } from "./folder-rules.js"
+import {
+  type ChatInviteLink,
+  type ChatMember,
+  type ChatPreview,
+  type DeleteMessageUpdate,
+  type Dialog,
+  type ForumTopic,
+  type FullChat,
+  getMarkedPeerId,
+  InputMedia,
+  type InputMediaLike,
+  type MessageMedia,
+  MessageReactions,
+  type Peer,
+  type PeerSender,
+  PeersIndex,
+  type RawUpdateInfo,
+  type TextWithEntities,
+  Message as TgMessage,
+  type Poll as TgPoll,
+  type tl,
+  type UploadedFile,
+} from "./mtcute.js"
 
 /** The only file that knows mtcute's shapes. Every id leaves it as a string: Telegram ids are 64-bit. */
 

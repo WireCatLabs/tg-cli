@@ -1,6 +1,6 @@
-import type { RpcCallMiddleware, RpcCallMiddlewareContext } from "@mtcute/node"
 import { type DiagnosticEvent, inRun, withAttempt } from "@wirecat/cli-core"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import type { RpcCallMiddleware, RpcCallMiddlewareContext } from "./mtcute.js"
 import { middlewaresOf } from "./sending.js"
 
 const ALLOWED = new Set([

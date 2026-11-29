@@ -33,7 +33,7 @@ code for each kind of failure. This is why scripts and agents can rely on it.
 ## Get started
 
 ```sh
-npm install -g @wirecat/tg-cli
+pnpm add -g @wirecat/tg-cli   # or: npm install -g @wirecat/tg-cli
 tg skill install --for all  # the agent skill
 tg personal setup         # guided app registration, login and agent skill
 tg personal inbox         # other people's unread messages, in every chat; nothing is marked read

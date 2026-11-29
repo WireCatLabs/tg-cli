@@ -1,4 +1,3 @@
-import { getMarkedPeerId, tl } from "@mtcute/node"
 import { CliError } from "@wirecat/cli-base"
 import type { ForumState, Message, Page, Topic, TopicChange } from "@wirecat/cli-core"
 import {
@@ -11,6 +10,7 @@ import {
   unknownIfUnanswered,
 } from "./feature.js"
 import { peerToChat, toTopic } from "./map.js"
+import { getMarkedPeerId, tl } from "./mtcute.js"
 
 const stateOf = async ({ client }: Feature, chatId: string): Promise<ForumState> => {
   let full = await client.getFullChat(Number(chatId))

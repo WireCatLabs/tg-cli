@@ -6,7 +6,7 @@ its files. Logging in to Telegram is the next step, on its own page.
 
 The words this page uses:
 
-- **npm package**: the way `tg` is distributed. npm (or pnpm, or Bun) downloads it and puts the `tg`
+- **npm package**: the way `tg` is distributed. pnpm (or npm, or Bun) downloads it and puts the `tg`
   command on your computer. The package is **`@wirecat/tg-cli`**; the command it installs is **`tg`**.
 - **Node** or **Bun**: the program that runs `tg`. Install one of them first.
 - **PATH**: the list of folders your terminal looks in when you type a command. `tg` works by its
@@ -14,15 +14,13 @@ The words this page uses:
 - **Keyring**: the password store of your operating system. `tg` keeps your Telegram app keys there.
 - **Skill**: a short instruction file that tells your AI agent how to use `tg`.
 
-Installation compiles nothing for `tg` itself: SQLite comes from the runtime, or from tg's own copy when a Linux
-Node's system SQLite is too old. The Telegram library (`@mtcute/node`) depends on `better-sqlite3`, a native
-module with an install script, so npm may list that script as blocked; tg never loads `better-sqlite3`.
-Installation starts nothing in the background. A global npm installation can install the bundled
-skill and, on Windows, repair the user PATH. It never logs in or reads chats.
+Installation compiles nothing and runs no install script: SQLite comes from the runtime, or from tg's own copy
+when a Linux Node's system SQLite is too old. Installation starts nothing in the background, never logs in and
+reads no chats.
 
 ## What it needs
 
-- **Node 22.19+ (22.x) or 24+** with npm. The command also supports **Bun**; CI runs the built
+- **Node 22.19+ (22.x) or 24+** with pnpm or npm. The command also supports **Bun**; CI runs the built
   command under both.
 - Linux, macOS or Windows.
 - **Your own Telegram app** from [my.telegram.org](https://my.telegram.org/apps). `tg` asks for it at
@@ -31,19 +29,18 @@ skill and, on Windows, repair the user PATH. It never logs in or reads chats.
 ## Install
 
 ```sh
-npm install -g @wirecat/tg-cli
-tg skill install --for all    # the skill, in .agents and .claude. Then: tg personal setup
-
 pnpm add -g @wirecat/tg-cli --config.minimumReleaseAgeExclude='@wirecat/*'
+tg skill install --for all    # the skill, in .agents and .claude. Then: tg personal setup
+```
+
+pnpm shares one copy of each package between all WireCat tools. npm and Bun work too:
+
+```sh
+npm install -g @wirecat/tg-cli
 bun add -g @wirecat/tg-cli
 ```
 
-npm may warn about two install scripts: npm 12 prints "install scripts blocked", and npm 11.17
-prints `allow-scripts … not yet covered by allowScripts` for `@wirecat/tg-cli` and `better-sqlite3`. Both are
-harmless, and you do not need to allow them. The `@wirecat/tg-cli` script only repairs PATH on Windows and installs the
-skill when `TG_INSTALL_AGENT` asks for it; `tg skill install --for all` and the PowerShell installer below do both. The `better-sqlite3` script builds a database module that
-tg never loads: tg keeps its session and its store with the runtime's SQLite or its own copy.
-On Windows, if `tg` is not found, open a new terminal; if it is still missing, use the PowerShell installer in
+tg has no install script, so there is nothing to allow. On Windows, if `tg` is not found, open a new terminal; if it is still missing, use the PowerShell installer in
 [Windows: one install command](#windows-one-install-command).
 
 pnpm installs only versions published at least a day ago ([`minimumReleaseAge`](https://pnpm.io/settings#minimumreleaseage)).
@@ -73,7 +70,7 @@ tg personal doctor  # where its files are, and whether a login exists; connects 
 `tg --help` shows what tg does, the first setup command and where to go next. `tg guide` lists
 scenarios, the commands for common tasks in order. `tg skill show` prints the skill and works before
 login. `tg commands` lists every command by section; `tg commands --json` gives the same with options.
-These work even when the package manager skipped the installation scripts.
+These need no installation script.
 
 Run setup in a local terminal:
 
@@ -109,27 +106,14 @@ The installer installs the npm package, keeps the existing user PATH entries, ad
 folder once, updates the PATH of the current PowerShell and installs the skill. It checks that bare
 `tg` starts. `-Agent codex|cursor|claude|gemini|all|none` selects where the skill goes; the default
 `all` installs it in both supported folders. Running it again refreshes the skill and does not add
-PATH twice. It also does these steps when npm installation scripts are turned off.
+PATH twice.
 
 PowerShell's execution policy is not changed. The installer removes only npm's generated `tg.ps1`
 shim for this package and keeps `tg.cmd`, so bare `tg` works under a restricted policy too. An
 unrelated script with that name is left alone and reported as a conflict.
 
-A global npm installation also repairs the saved Windows PATH when you let npm run its installation
-script. It installs the skill only when `TG_INSTALL_AGENT` names an agent:
-
-```powershell
-$env:TG_INSTALL_AGENT = 'all'
-npm.cmd install -g --allow-scripts=@wirecat/tg-cli --foreground-scripts @wirecat/tg-cli
-```
-
-Newer npm versions skip installation scripts unless you allow them, and `--ignore-scripts` skips
-this one too. npm cannot change the PATH of the terminal that started it, so open a new terminal
-after an npm installation. The PowerShell installer above updates the current terminal as well.
-
-The installation script runs only for a global npm installation, never for a project dependency or
-npx. `TG_INSTALL_AGENT=codex|cursor|claude|gemini|all` selects the skill; unset or `none`, no skill is
-installed, and `tg personal setup` or `tg skill install --for all` installs it later.
+A plain `npm.cmd install -g @wirecat/tg-cli` or `pnpm add -g @wirecat/tg-cli` works too. It does not change
+PATH and installs no skill: open a new terminal after it, and run `tg skill install --for all`.
 No separate Windows program is needed.
 
 The first commands to read your chats are in [logging in and the first commands](usage.md#log-in).

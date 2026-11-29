@@ -1,13 +1,3 @@
-import {
-  ChatInviteLink,
-  type InputPeerLike,
-  MtPeerNotFoundError,
-  type Peer,
-  PeersIndex,
-  type TelegramClient,
-  type Message as TgMessage,
-  type tl,
-} from "@mtcute/node"
 import { CliError } from "@wirecat/cli-base"
 import type {
   AdminRight,
@@ -32,6 +22,16 @@ import {
   toInvitePreview,
   toLinkChat,
 } from "./map.js"
+import {
+  ChatInviteLink,
+  type InputPeerLike,
+  MtPeerNotFoundError,
+  type Peer,
+  PeersIndex,
+  type TelegramClient,
+  type Message as TgMessage,
+  type tl,
+} from "./mtcute.js"
 import { ADMIN_RIGHT_FIELDS, GROUP_SETTINGS } from "./rights.js"
 
 export { ADMIN_RIGHTS, GROUP_SETTINGS } from "./rights.js"

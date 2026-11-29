@@ -24,7 +24,7 @@ src/program.ts           the shared commands, mounted whole; tg's own beside the
 src/commands/            TELEGRAM (context.ts), session, setup, upgrade, bot
 src/telegram/            Telegram → cli-core's domain (Chat, Message); the only mtcute user
 src/bot/                 the Bot API side of `tg bot`, over HTTPS
-mtcute                   MTProto, in-process (@mtcute/node, pinned exactly)
+mtcute                   MTProto, in-process (@mtcute/core, pinned exactly; Node glue in src/telegram/mtcute.ts)
 ```
 
 | Layer | Where | Knows |

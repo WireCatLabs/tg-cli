@@ -1,7 +1,7 @@
-import { tl } from "@mtcute/node"
 import { bareCheck } from "@wirecat/cli-core"
 import { describe, expect, it, vi } from "vitest"
 import { answerJoinRequestOf, joinRequestsOf } from "./join-requests.js"
+import { tl } from "./mtcute.js"
 
 const member = (id: number, bio: string | null) => ({
   user: { id, displayName: `Synthetic ${id}`, username: null },

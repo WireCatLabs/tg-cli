@@ -1,9 +1,9 @@
-import { getMarkedPeerId, tl } from "@mtcute/node"
 import { CliError } from "@wirecat/cli-base"
 import type { Folder, FolderChange, FolderRules } from "@wirecat/cli-core"
 import type { Feature } from "./feature.js"
 import { ruleFlags } from "./folder-rules.js"
 import { toFolder } from "./map.js"
+import { getMarkedPeerId, tl } from "./mtcute.js"
 
 const filtersOf = async ({ client }: Feature): Promise<tl.TypeDialogFilter[]> => (await client.getFolders()).filters
 

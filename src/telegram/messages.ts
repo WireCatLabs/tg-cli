@@ -1,4 +1,3 @@
-import { FileLocation, Long, PeersIndex, Message as TgMessage, tl } from "@mtcute/node"
 import { CliError } from "@wirecat/cli-base"
 import {
   type After,
@@ -32,6 +31,7 @@ import {
   unknownIfUnanswered,
 } from "./feature.js"
 import { attachmentsOf, checkSpoiler, peerToChat, toFormatted, toInputMedia, toMessage } from "./map.js"
+import { FileLocation, Long, PeersIndex, Message as TgMessage, tl } from "./mtcute.js"
 import { reactorsOf } from "./reactors.js"
 import { sendAsPeer } from "./send-as.js"
 import { uploadAttachment } from "./upload.js"

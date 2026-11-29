@@ -1,4 +1,3 @@
-import type { DeleteMessageUpdate, Message as TgMessage } from "@mtcute/node"
 import { describe, expect, it } from "vitest"
 import {
   peerToChat,
@@ -10,6 +9,7 @@ import {
   toMessageHit,
   toReactionChange,
 } from "./map.js"
+import type { DeleteMessageUpdate, Message as TgMessage } from "./mtcute.js"
 
 const tgMessage = (sender: {
   type: "user" | "chat"

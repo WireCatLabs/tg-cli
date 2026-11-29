@@ -1,4 +1,3 @@
-import { tl } from "@mtcute/node"
 import { CliError } from "@wirecat/cli-base"
 import type {
   OfficialChannelStats,
@@ -10,6 +9,7 @@ import type {
   OfficialValue,
 } from "@wirecat/cli-core"
 import type { Feature } from "./feature.js"
+import { tl } from "./mtcute.js"
 
 export type GraphOf = (graph: tl.TypeStatsGraph) => Promise<OfficialGraph | OfficialGraphError>
 

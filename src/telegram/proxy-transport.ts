@@ -1,3 +1,5 @@
+import { CliError } from "@wirecat/cli-base"
+import { type ProxyServer, proxyError, proxyLabel } from "../proxy.js"
 import {
   HttpProxyConnectionError,
   HttpProxyTcpTransport,
@@ -5,9 +7,7 @@ import {
   type proxyTransportFromUrl,
   SocksProxyConnectionError,
   SocksProxyTcpTransport,
-} from "@mtcute/node"
-import { CliError } from "@wirecat/cli-base"
-import { type ProxyServer, proxyError, proxyLabel } from "../proxy.js"
+} from "./mtcute.js"
 
 type TelegramTransport = ReturnType<typeof proxyTransportFromUrl>
 
