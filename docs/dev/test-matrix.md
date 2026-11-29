@@ -7,7 +7,7 @@ ran it · ⛔ not tested offline, with the reason and where it is checked instea
 Measured from the test run (`coverage/argv.jsonl`), not searched for — see
 [TESTING.md](TESTING.md) for how, and for the states and failures that cut across commands.
 
-**2415 ✅ · 155 ⛔ · 0 ❌** — 548 commands, 2022 options.
+**2415 ✅ · 156 ⛔ · 0 ❌** — 548 commands, 2023 options.
 
 | Command | Option | | Note |
 |---|---|---|---|
@@ -281,6 +281,7 @@ Measured from the test run (`coverage/argv.jsonl`), not searched for — see
 | `messages sync` | `--with-muted` | ⛔ | decides which chats --all reads from the messenger's mute state; cli-core's src/cli/messenger/backfill.test.ts drives it with and without the flag against a stand-in adapter |
 | `messages sync` | `--background` | ⛔ | spawns a detached process that outlives the test; cli-core's src/cli/messenger/backfill.test.ts drives it with a stand-in spawnJob, and lane L5 owns the live check |
 | `messages sync` | `--dry-run` | ✅ |  |
+| `messages sync` | `--query` | ⛔ | cli-core 3.4.1 src/cli/messenger/messenger.test.ts drives the shared sync --query; tg adds only the server search, which src/telegram/adapter.test.ts covers («searches one chat on the server…») |
 | `reactions list` |  | ✅ |  |
 | `reactions list` | `--limit` | ✅ |  |
 | `reactions list` | `--cursor` | ✅ |  |
