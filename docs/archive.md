@@ -208,7 +208,8 @@ tg personal store jobs clear                # forget finished jobs and their log
 ## Search
 
 `tg personal search messages` finds stored messages by their words, sender, chat, date, files, links and your
-own tags. Word searches also ask Telegram by default; `--backend archive` reads only saved messages.
+own tags. Word searches also ask Telegram by default and show its finds without storing them (`messages sync
+--query` stores them); `--backend archive` reads only saved messages.
 `--sync-first` fetches new messages first. [Message search](search.md) is the guide, with saved
 searches and counts. An empty answer means "not in this store": fetch the chat first.
 

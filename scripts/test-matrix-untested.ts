@@ -955,4 +955,10 @@ export const UNTESTED: Untested[] = [
     reason:
       "cli-core 0.550.0 src/cli/compact.test.ts and projects-command.test.ts («prints one line per item with --compact…») cover the shared switch; tg adds no rows of its own",
   },
+  {
+    command: "messages sync",
+    option: "--query",
+    reason:
+      "cli-core 3.4.1 src/cli/messenger/messenger.test.ts drives the shared sync --query; tg adds only the server search, which src/telegram/adapter.test.ts covers («searches one chat on the server…»)",
+  },
 ]

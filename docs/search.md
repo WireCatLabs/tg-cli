@@ -559,9 +559,10 @@ tg personal search messages 'invoice date:2026-09' --backend server --server-tim
 ```
 
 Telegram decides on its own what matches a word, and does not document it. So tg treats its answer as
-candidates: it saves them in the store and runs your query over them with the store's own rules.
-`exact:`, `-word`, quotes and the ranking mean the same as without `--backend`, and a message is never
-listed twice. A message Telegram returned but your query rejects is not shown; it stays in the store.
+candidates and runs your query over them with the store's own rules. `exact:`, `-word`, quotes and the ranking
+mean the same as without `--backend`, and a message is never listed twice. **A search never writes to the store**:
+a message the store lacks is shown first, tagged `· server` on its line (`found_in: "server"` in `--json`), and
+then forgotten. `tg personal messages sync --query 'invoice'` stores what Telegram finds for a query.
 
 Telegram gets only the words your query requires, one chat, a sender together with a chat, and dates.
 `OR` makes up to three searches. Negations, wildcards, `has:`, `tag:` and presets are applied by tg
