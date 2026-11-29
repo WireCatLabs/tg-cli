@@ -37,7 +37,8 @@ unless the task or `TG_PROFILE` says. `personal` below stands for the profile th
 2. Then `tg personal search messages "<question>" --discover --json`, then key words with
    `tg personal search messages "<words>"` (this machine's copy plus Telegram's own search). It takes no `--like`,
    `--chat` or `--filter`: write `from:me` and `chat:<chat>` in its query. Add
-   `--backend archive` when the owner wants nothing to leave the machine. Every word must match; unsure which
+   `--backend archive` when the owner wants nothing to leave the machine. A find tagged `server` is not stored;
+   `tg personal messages sync --query "<words>"` stores it. Every word must match; unsure which
    word the message uses, join the variants with a capital OR: `invoice OR счёт`, `colour OR color`.
 3. **Never filter the results yourself** (`grep -v`, `jq select`) by chat or sender: a hit in a chat you did
    not expect is often the answer. The first result and its score do not establish an answer.
