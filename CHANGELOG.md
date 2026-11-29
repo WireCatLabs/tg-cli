@@ -3,6 +3,19 @@
 Notable changes to `@wirecat/tg-cli`. One section per version, newest first; versions follow
 [semantic versioning](https://semver.org), so before `1.0.0` the command interface may still change.
 
+## 0.144.0 — 29.11.2026
+
+### Added
+
+- **`tg <profile> messages sync --query <query>`** stores what Telegram's search finds for a query, the way the search
+  stored it before.
+
+### Fixed
+
+- **A search no longer writes to the store** (cli-core 3.4.1, was 3.4.0). `search messages` and `search all` stored
+  what Telegram's own search found. Now a find the store lacks is shown first, tagged `· server` on its line
+  (`found_in: "server"` in `--json`), and is not kept. The answer names the command that stores it.
+
 ## 0.143.0 — 29.11.2026
 
 ### Security
