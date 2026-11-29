@@ -1,12 +1,12 @@
 import { mkdtempSync } from "node:fs"
 import { createServer } from "node:net"
 import { join } from "node:path"
-import { HttpProxyTcpTransport, MtProxyTcpTransport, SocksProxyTcpTransport } from "@mtcute/node"
 import { memoryKeyring } from "@wirecat/cli-base/testing"
 import { bareCheck } from "@wirecat/cli-core"
 import { describe, expect, it } from "vitest"
 import { parseProxy } from "../proxy.js"
 import { TelegramAdapter } from "./adapter.js"
+import { HttpProxyTcpTransport, MtProxyTcpTransport, SocksProxyTcpTransport } from "./mtcute.js"
 import { proxySecrets, resolveProxy } from "./proxy.js"
 import { proxiedTransport } from "./proxy-transport.js"
 

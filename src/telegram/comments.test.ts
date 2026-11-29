@@ -1,6 +1,6 @@
-import { tl } from "@mtcute/node"
 import { describe, expect, it, vi } from "vitest"
 import { commentsOf, discussionOf } from "./comments.js"
+import { tl } from "./mtcute.js"
 
 const reply = (id: number) => ({
   _: "message",

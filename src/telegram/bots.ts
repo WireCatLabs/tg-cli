@@ -1,4 +1,3 @@
-import { getMarkedPeerId, type Message as TgMessage, tl } from "@mtcute/node"
 import { CliError } from "@wirecat/cli-base"
 import type { Button, Id } from "@wirecat/cli-core"
 import {
@@ -11,6 +10,7 @@ import {
   unknownIfUnanswered,
 } from "./feature.js"
 import { toButtons } from "./map.js"
+import { getMarkedPeerId, type Message as TgMessage, tl } from "./mtcute.js"
 
 const LINK = /^(?:https?:\/\/)?(?:t|telegram)\.me\/([A-Za-z][\w]{3,})\/?(?:\?(.*))?$/
 

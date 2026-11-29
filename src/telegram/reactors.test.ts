@@ -1,5 +1,5 @@
-import { tl } from "@mtcute/node"
 import { describe, expect, it, vi } from "vitest"
+import { tl } from "./mtcute.js"
 import { reactorsOf } from "./reactors.js"
 
 const user = (id: number) => ({ _: "user", id, firstName: `Synthetic ${id}`, accessHash: { low: 0, high: 0 } })

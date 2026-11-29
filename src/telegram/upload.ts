@@ -1,8 +1,8 @@
-import type { TelegramClient, UploadedFile } from "@mtcute/node"
 import { CliError } from "@wirecat/cli-base"
 import { bareCheck, type Upload, uploadBlob } from "@wirecat/cli-core"
 import { toCliError } from "./errors.js"
 import { toUploadParams } from "./map.js"
+import type { TelegramClient, UploadedFile } from "./mtcute.js"
 
 export const UPLOAD_ATTEMPTS = 3
 

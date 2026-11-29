@@ -1,6 +1,6 @@
 import { chmodSync, closeSync, existsSync, openSync } from "node:fs"
-import { BaseSqliteStorage, BaseSqliteStorageDriver, type ISqliteDatabase, type ISqliteStatement } from "@mtcute/node"
 import { type CacheDatabase, openCache, type SqlValue } from "@wirecat/cli-core"
+import { BaseSqliteStorage, BaseSqliteStorageDriver, type ISqliteDatabase, type ISqliteStatement } from "./mtcute.js"
 
 /**
  * mtcute's session storage over the SQLite the runtime already has — `node:sqlite` or `bun:sqlite`,
@@ -8,8 +8,7 @@ import { type CacheDatabase, openCache, type SqlValue } from "@wirecat/cli-core"
  *
  * Measured 2026-09-27: a global `pnpm add -g` installs `better-sqlite3` without running its install
  * script, so it has no native binding and every login fails with "Could not locate the bindings
- * file". `@mtcute/node` still imports it, but the binding is only loaded when a database is opened
- * (`better-sqlite3/lib/database.js:48`), and this storage never asks it to.
+ * file". Since 2026-11-29 tg does not install it at all (`mtcute.ts`).
  */
 class RuntimeSqliteDriver extends BaseSqliteStorageDriver {
   readonly #database: CacheDatabase

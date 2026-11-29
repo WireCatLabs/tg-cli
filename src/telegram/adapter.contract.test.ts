@@ -1,15 +1,15 @@
 import { mkdtempSync } from "node:fs"
 import { join } from "node:path"
-import { MtPeerNotFoundError } from "@mtcute/node"
 import type { Contact, Member } from "@wirecat/cli-core"
 import { contractCases, type IdMaker, type Seed } from "@wirecat/cli-core/testing"
 import { describe, it, vi } from "vitest"
 import { TelegramAdapter } from "./adapter.js"
+import { MtPeerNotFoundError } from "./mtcute.js"
 
 const stand = vi.hoisted(() => ({ seed: undefined as unknown }))
 
-vi.mock("@mtcute/node", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@mtcute/node")>()
+vi.mock("./mtcute.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./mtcute.js")>()
   return {
     ...real,
     TelegramClient: function TelegramClient() {

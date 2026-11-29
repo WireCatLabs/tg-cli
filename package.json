@@ -30,7 +30,7 @@
     "spec/bot/LICENSE"
   ],
   "scripts": {
-    "build": "tsc --build --force && cli-dev bundle --bin dist/bin/tg.js --external \"@mtcute/*\" --external undici",
+    "build": "tsc --build --force && cli-dev bundle --bin dist/bin/tg.js --external \"@mtcute/*\" --external \"@fuman/*\" --external undici",
     "typecheck": "tsc --build --force --emitDeclarationOnly && tsc -p tsconfig.test.json && tsc -p tsconfig.scripts.json",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
@@ -54,7 +54,6 @@
     "spike:live": "bin/tg-spike-live",
     "prepare": "lefthook install || true",
     "secrets:scan": "gitleaks git --no-banner --redact .",
-    "postinstall": "node install/postinstall.mjs",
     "bot:generate": "node --experimental-strip-types scripts/bot/generate.ts",
     "bot:generate:check": "node --experimental-strip-types scripts/bot/generate.ts --check",
     "check:agent-docs": "pnpm build && node --experimental-strip-types scripts/sandboxed.ts node --experimental-strip-types scripts/check-agent-docs.ts",
@@ -71,7 +70,12 @@
     "package:check": "node --experimental-strip-types scripts/release-check.ts --package-only"
   },
   "dependencies": {
-    "@mtcute/node": "0.32.7",
+    "@fuman/net": "0.0.23",
+    "@fuman/node": "0.0.23",
+    "@mtcute/core": "0.32.7",
+    "@mtcute/html-parser": "0.32.7",
+    "@mtcute/markdown-parser": "0.32.7",
+    "@mtcute/wasm": "0.32.6",
     "@wirecat/cli-base": "2.1.0",
     "@wirecat/cli-core": "3.0.0",
     "commander": "15.0.0",

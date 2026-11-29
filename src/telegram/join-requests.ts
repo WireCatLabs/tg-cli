@@ -1,8 +1,8 @@
-import { type TelegramClient, tl } from "@mtcute/node"
 import { CliError } from "@wirecat/cli-base"
 import type { CheckWords, JoinRequest, Page } from "@wirecat/cli-core"
 import type { Check } from "./feature.js"
 import { toMember } from "./map.js"
+import { type TelegramClient, tl } from "./mtcute.js"
 
 type Client = Pick<TelegramClient, "getInviteLinkMembers" | "hideJoinRequest">
 

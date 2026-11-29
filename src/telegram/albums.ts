@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto"
-import { getMarkedPeerId, Long, PeersIndex, Message as TgMessage, type tl } from "@mtcute/node"
 import { CliError } from "@wirecat/cli-base"
 import type { SendOptions, Upload } from "@wirecat/cli-core"
 import {
@@ -13,6 +12,7 @@ import {
   unknownIfUnanswered,
 } from "./feature.js"
 import { checkSpoiler, toFormatted, toInputMedia, toMessage, videoMime } from "./map.js"
+import { getMarkedPeerId, Long, PeersIndex, Message as TgMessage, type tl } from "./mtcute.js"
 import { sendAsPeer } from "./send-as.js"
 import { uploadAttachment } from "./upload.js"
 

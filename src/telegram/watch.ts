@@ -1,9 +1,9 @@
-import type { DeleteMessageUpdate, RawUpdateInfo, Message as TgMessage } from "@mtcute/node"
 import { CliError, isCliError } from "@wirecat/cli-base"
 import type { MessageEvent } from "@wirecat/cli-core"
 import { withCause } from "./errors.js"
 import { type Feature, remoteHit } from "./feature.js"
 import { toDeletions, toReactionChange } from "./map.js"
+import type { DeleteMessageUpdate, RawUpdateInfo, Message as TgMessage } from "./mtcute.js"
 
 /** A look at a local flag, not a request. */
 export const LOOP_CHECK_MS = 30_000

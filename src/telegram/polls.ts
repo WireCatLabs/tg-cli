@@ -1,4 +1,3 @@
-import type { Poll as TgPoll } from "@mtcute/node"
 import { CliError } from "@wirecat/cli-base"
 import type { CheckWords, NewPoll, Poll } from "@wirecat/cli-core"
 import { pollClosed } from "./errors.js"
@@ -14,6 +13,7 @@ import {
   unknownIfUnanswered,
 } from "./feature.js"
 import { answerId, toInputPoll, toMessage, toPoll } from "./map.js"
+import type { Poll as TgPoll } from "./mtcute.js"
 import { pollVotersOf } from "./poll-voters.js"
 import { sendAsPeer } from "./send-as.js"
 

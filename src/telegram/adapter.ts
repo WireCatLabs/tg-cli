@@ -1,7 +1,6 @@
 import { chmodSync, existsSync, mkdirSync } from "node:fs"
 import { dirname } from "node:path"
 import { format } from "node:util"
-import { TelegramClient } from "@mtcute/node"
 import {
   type AccountSession,
   type AdminRight,
@@ -69,6 +68,7 @@ import * as groups from "./groups.js"
 import * as login from "./login.js"
 import { type Account, toMessage } from "./map.js"
 import * as messages from "./messages.js"
+import { TelegramClient } from "./mtcute.js"
 import * as polls from "./polls.js"
 import { proxiedTransport } from "./proxy-transport.js"
 import { savedSenderOf, sendAsIdentities } from "./send-as.js"

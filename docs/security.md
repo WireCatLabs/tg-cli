@@ -145,13 +145,11 @@ Every login adds a device to the list in the Telegram app: Settings → Devices.
 
 ## Global installation changes
 
-The global npm postinstall installs the bundled skill in the user's agent directories only when
-`TG_INSTALL_AGENT` names an agent; on Windows
-it adds the npm command folder to user PATH and removes only npm's generated `tg.ps1` shim for
-this package. The `.cmd` launcher remains. Project installs and npx do not perform these changes.
-Unset or `TG_INSTALL_AGENT=none`, no skill is installed. The standalone Windows installer performs the
-same preparation even when npm scripts are disabled. It does not change execution policy, machine
-PATH, credentials or account state. Installation never logs in or reads chats.
+A global installation runs no install script and changes nothing outside the package manager's folders.
+`tg skill install` or `tg personal setup` puts the skill in the user's agent directories when asked. On Windows,
+the standalone installer adds the npm command folder to user PATH, removes only npm's generated `tg.ps1` shim for
+this package and keeps the `.cmd` launcher. It does not change execution policy, machine PATH, credentials or
+account state. Installation never logs in or reads chats.
 
 ## If the session leaked
 

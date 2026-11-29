@@ -1,9 +1,9 @@
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { MtTimeoutError, tl } from "@mtcute/node"
 import { describe, expect, it, vi } from "vitest"
 import { toUploadParams } from "./map.js"
+import { MtTimeoutError, tl } from "./mtcute.js"
 import { UPLOAD_ATTEMPTS, uploadAttachment } from "./upload.js"
 
 const bytes = new Uint8Array([1, 2, 3])

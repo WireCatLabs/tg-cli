@@ -78,7 +78,7 @@ How it compares with other Telegram tools: [the comparison](https://wirecat.dev/
 ## Quick start
 
 ```sh
-npm install -g @wirecat/tg-cli    # or: bun add -g @wirecat/tg-cli
+pnpm add -g @wirecat/tg-cli       # or: npm install -g @wirecat/tg-cli
 tg personal setup                 # register your Telegram app, log in by QR code, install the agent skill
 tg personal inbox                 # other people's unread messages, in every chat
 ```

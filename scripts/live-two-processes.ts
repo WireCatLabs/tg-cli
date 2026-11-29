@@ -29,7 +29,7 @@ process.env.TG_STATE_DIR = join(main, ".tg/state")
 process.env.TG_CACHE_DIR = join(root, ".tg/cache")
 process.env.TG_PROFILE = PROFILE
 
-const { TelegramClient } = await import("@mtcute/node")
+const { TelegramClient } = await import("../dist/telegram/mtcute.js")
 const { TelegramAdapter } = await import("../dist/telegram/adapter.js")
 const { openSessionStorage } = await import("../dist/telegram/storage.js")
 const { apiCredentials } = await import("../dist/telegram/credentials.js")

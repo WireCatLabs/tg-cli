@@ -1,9 +1,9 @@
 import { existsSync, mkdtempSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { NodePlatform } from "@mtcute/node"
-import { LogManager } from "@mtcute/node/utils.js"
+import { LogManager } from "@mtcute/core/utils.js"
 import { describe, expect, it } from "vitest"
+import { NodePlatform } from "./mtcute.js"
 import { openSessionStorage } from "./storage.js"
 
 const opened = async (path: string) => {

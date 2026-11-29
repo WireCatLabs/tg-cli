@@ -1,8 +1,8 @@
 import { mkdtempSync } from "node:fs"
 import { join } from "node:path"
-import { tl } from "@mtcute/node"
 import { describe, expect, it, vi } from "vitest"
 import { TelegramAdapter } from "./adapter.js"
+import { tl } from "./mtcute.js"
 
 type Request = { _: string; token?: string }
 
@@ -105,8 +105,8 @@ class StatsClient {
   }
 }
 
-vi.mock("@mtcute/node", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@mtcute/node")>()
+vi.mock("./mtcute.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./mtcute.js")>()
   return {
     ...real,
     TelegramClient: function TelegramClient() {

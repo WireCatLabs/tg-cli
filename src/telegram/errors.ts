@@ -1,3 +1,6 @@
+import { CliError, type ErrorCode, isCliError } from "@wirecat/cli-base"
+import type { CheckWords } from "@wirecat/cli-core"
+import type { Check } from "./feature.js"
 import {
   MtArgumentError,
   MtcuteError,
@@ -10,10 +13,7 @@ import {
   MtTypeAssertionError,
   MtUnsupportedError,
   tl,
-} from "@mtcute/node"
-import { CliError, type ErrorCode, isCliError } from "@wirecat/cli-base"
-import type { CheckWords } from "@wirecat/cli-core"
-import type { Check } from "./feature.js"
+} from "./mtcute.js"
 
 const { RpcError } = tl
 
