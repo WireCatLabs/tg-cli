@@ -224,7 +224,7 @@ an example name of a bot profile; repeat that line for each bot you connected.
 tg personal server uninstall         # if you installed the background unit; stop it first
 tg personal session end              # logs out on Telegram's side and deletes the session file
 tg support bot auth remove           # forgets the token of the bot profile "support"
-npm uninstall -g @wirecat/tg-cli
+pnpm remove -g @wirecat/tg-cli       # or: npm uninstall -g @wirecat/tg-cli
 rm -rf ~/.claude/skills/tg-cli ~/.agents/skills/tg-cli    # the agent skill
 rm -rf ~/.config/tg-cli ~/.local/share/tg-cli ~/.cache/tg-cli
 ```
