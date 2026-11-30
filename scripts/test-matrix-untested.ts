@@ -11,6 +11,11 @@ export interface Untested {
 
 export const UNTESTED: Untested[] = [
   {
+    command: "search all",
+    option: "--quick",
+    reason: "cli-core's search all; its search-all-quick tests drive it, and the flag only narrows the shared search",
+  },
+  {
     command: "models chats set",
     option: "--from-app",
     reason:
