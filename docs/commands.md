@@ -3612,7 +3612,7 @@ tg store recover run
 
 ## `tg import`
 
-load result.json from Telegram Desktop's export (Settings → Advanced → Export Telegram data, format JSON) or one chat's export into this profile's local store, keyed as a sync keys chats and messages: what the store already holds is left as it is, so a second import or a later sync adds no copies. Chats the account had left are marked left. Service messages are skipped; attachments are named, never copied. Nothing connects to Telegram
+load result.json from Telegram Desktop's export (Settings → Advanced → Export Telegram data, format JSON) or one chat's export into this profile's local store, keyed as a sync keys chats and messages: what the store already holds is left as it is, so a second import or a later sync adds no copies. Chats the account had left are marked left. Service messages are skipped; attachments are named, never copied. Nothing connects to Telegram. Asks for --yes unless permissions.store.import is allow
 
 **Changes something on this computer only.**
 
@@ -3628,7 +3628,7 @@ tg import <path> [options]
 |---|---|
 | `--dry-run` | count what would be added and skipped; change nothing. |
 
-**Example:** `tg personal import ~/Downloads/Telegram/result.json --dry-run`
+**Example:** `tg personal import ~/Downloads/Telegram/result.json --yes`
 
 ## `tg conversations`
 

@@ -18,7 +18,7 @@ const desktopExport = {
     about: "This page lists all chats from this export.",
     list: [
       {
-        name: "Valencia expats",
+        name: "Acme Test Expats",
         type: "public_supergroup",
         id: 1234567890,
         messages: [
@@ -93,7 +93,7 @@ const desktopExport = {
             type: "message",
             date: "2026-09-25T09:00:00",
             date_unixtime: "1790326800",
-            from: "Ana",
+            from: "Ana Oldname",
             from_id: "user777",
             photo: "(File not included. Change data exporting settings to download.)",
             width: 1280,
@@ -169,7 +169,7 @@ const setUp = () => {
   }
   const synced = message("42", {
     reactions: { total: 3, counts: [{ reaction: "👍", count: 3 }], mine: null },
-    providerMetadata: { views: 120, link: "https://t.me/valencia_expats/42" },
+    providerMetadata: { views: 120, link: "https://t.me/acme_test_expats/42" },
   })
   const tg = async (argv: string[]) => {
     const streams = captureStreams()
@@ -207,7 +207,7 @@ const stored = async (path: string, chatId: string) => {
 }
 
 describe("tg <profile> import", () => {
-  it("keys an export as a sync does: the synced twin stays one untouched row, and a second import adds nothing", async () => {
+  it("keys an export as a sync does: a synced twin stays one untouched row, a second import adds nothing", async () => {
     const { root, env, tg, imported } = setUp()
     expect((await tg(["personal", "messages", "list", SUPERGROUP, "--json"])).code).toBe(0)
     const path = write(root, "result.json", desktopExport)
@@ -216,7 +216,7 @@ describe("tg <profile> import", () => {
     expect(preview).toMatchObject({ dry_run: true, messages: { new: 4, unchanged: 1 } })
     expect((await stored(env.MESSAGING_STORE, SHORT_CHANNEL)).messages).toEqual([])
 
-    expect(await imported(["personal", "import", path, "--json"])).toEqual({
+    expect(await imported(["personal", "import", path, "--yes", "--json"])).toEqual({
       profile: "personal",
       account: OWNER,
       dry_run: false,
@@ -224,7 +224,7 @@ describe("tg <profile> import", () => {
       messages: { new: 4, unchanged: 1 },
       skipped: { migrated_group_message: 1, service_message: 1 },
     })
-    expect(await imported(["personal", "import", path, "--json"])).toMatchObject({
+    expect(await imported(["personal", "import", path, "--yes", "--json"])).toMatchObject({
       chats: { new: 0, known: 4, left: 0 },
       messages: { new: 0, unchanged: 5 },
     })
@@ -234,7 +234,7 @@ describe("tg <profile> import", () => {
     expect(group.messages[0]).toMatchObject({
       text: "synthetic text 42",
       reactions: { total: 3 },
-      providerMetadata: { views: 120, link: "https://t.me/valencia_expats/42" },
+      providerMetadata: { views: 120, link: "https://t.me/acme_test_expats/42" },
     })
     expect(group.messages[1]).toMatchObject({
       senderId: OWNER,
@@ -258,25 +258,50 @@ describe("tg <profile> import", () => {
     const dialog = await stored(env.MESSAGING_STORE, "777")
     expect(dialog.chat).toMatchObject({ kind: "dialog", title: "Ana" })
     expect(dialog.messages[0]?.attachments).toEqual([{ kind: "photo", width: 1280, height: 720 }])
+    expect(dialog.messages[0]?.senderName).toBe("Ana")
+    const store = await openStore({ path: env.MESSAGING_STORE })
+    try {
+      const ana = await store.people.personOf({ provider: "telegram", id: "777" })
+      expect(ana?.identities.find((one) => one.id === "777")?.name).toBe("Ana")
+    } finally {
+      await store.close()
+    }
   })
 
   it("imports one chat's export, which has no chat list", async () => {
     const { root, tg, imported } = setUp()
     expect((await tg(["personal", "messages", "list", SUPERGROUP, "--json"])).code).toBe(0)
     const [supergroup] = desktopExport.chats.list
-    expect(await imported(["personal", "import", write(root, "chat.json", supergroup), "--json"])).toMatchObject({
+    expect(
+      await imported(["personal", "import", write(root, "chat.json", supergroup), "--yes", "--json"]),
+    ).toMatchObject({
       chats: { new: 0, known: 1 },
       messages: { new: 1, unchanged: 1 },
     })
+  })
+
+  it("writes only with --yes, and not at all where the profile denies store.import", async () => {
+    const { root, env, tg } = setUp()
+    expect((await tg(["personal", "messages", "list", SUPERGROUP, "--json"])).code).toBe(0)
+    const path = write(root, "result.json", desktopExport)
+    const unconfirmed = await tg(["personal", "import", path, "--json"])
+    expect(JSON.parse(unconfirmed.stderr).error.code).toBe("confirmation_required")
+    expect((await tg(["personal", "config", "set", "permissions.store.import", "deny"])).code).toBe(0)
+    const denied = await tg(["personal", "import", path, "--yes", "--json"])
+    expect(JSON.parse(denied.stderr).error.code).toBe("permission_error")
+    expect((await stored(env.MESSAGING_STORE, SHORT_CHANNEL)).chat).toBeUndefined()
   })
 
   it("refuses an export another account made", async () => {
     const { root, tg } = setUp()
     expect((await tg(["personal", "messages", "list", SUPERGROUP, "--json"])).code).toBe(0)
     const other = { ...desktopExport, personal_information: { user_id: 2 } }
-    const result = await tg(["personal", "import", write(root, "result.json", other), "--json"])
+    const result = await tg(["personal", "import", write(root, "result.json", other), "--yes", "--json"])
     expect(result.code).not.toBe(0)
     expect(result.stderr).toContain("exported by Telegram account 2")
+    const saved = { name: null, type: "saved_messages", id: 2, messages: [] }
+    const theirs = await tg(["personal", "import", write(root, "saved.json", saved), "--yes", "--json"])
+    expect(theirs.stderr).toContain("Saved Messages are account 2's")
   })
 
   it("names the profiles there are when the one asked for does not exist", async () => {

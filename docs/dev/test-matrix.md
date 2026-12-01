@@ -7,7 +7,7 @@ ran it · ⛔ not tested offline, with the reason and where it is checked instea
 Measured from the test run (`coverage/argv.jsonl`), not searched for — see
 [TESTING.md](TESTING.md) for how, and for the states and failures that cut across commands.
 
-**2415 ✅ · 157 ⛔ · 0 ❌** — 548 commands, 2024 options.
+**2417 ✅ · 157 ⛔ · 0 ❌** — 549 commands, 2025 options.
 
 | Command | Option | | Note |
 |---|---|---|---|
@@ -442,6 +442,8 @@ Measured from the test run (`coverage/argv.jsonl`), not searched for — see
 | `store tables list` |  | ✅ |  |
 | `store recover` |  | ⛔ | cli-core src/cli/store-recover.test.ts drives the shared command the CLI mounts, on a damaged store file (cli-core 0.599.0) |
 | `store recover run` |  | ✅ |  |
+| `import` |  | ✅ |  |
+| `import` | `--dry-run` | ✅ |  |
 | `conversations list` |  | ✅ |  |
 | `conversations list` | `--limit` | ✅ |  |
 | `conversations show` |  | ✅ |  |

@@ -3,6 +3,7 @@ import { basename } from "node:path"
 import { CliError } from "@wirecat/cli-base"
 import type { Attachment, ChatKind, Message, QuotedMessage } from "@wirecat/cli-core"
 import * as v from "valibot"
+import { BOTFATHER } from "./map.js"
 import { getMarkedPeerId } from "./mtcute.js"
 
 /**
@@ -14,7 +15,7 @@ import { getMarkedPeerId } from "./mtcute.js"
 export const MAX_EXPORT_BYTES = 256 * 1024 * 1024
 
 const id = v.union([v.number(), v.string()])
-const text = v.union([v.string(), v.array(v.union([v.string(), v.looseObject({ text: v.string() })]))])
+const textSchema = v.union([v.string(), v.array(v.union([v.string(), v.looseObject({ text: v.string() })]))])
 const entity = v.looseObject({ type: v.string(), text: v.string(), user_id: v.optional(id) })
 
 const exportedMessage = v.looseObject({
@@ -24,7 +25,7 @@ const exportedMessage = v.looseObject({
   edited_unixtime: v.optional(v.string()),
   from: v.optional(v.nullable(v.string())),
   from_id: v.optional(v.string()),
-  text: v.optional(text),
+  text: v.optional(textSchema),
   text_entities: v.optional(v.array(entity)),
   reply_to_message_id: v.optional(v.number()),
   forwarded_from: v.optional(v.nullable(v.string())),
@@ -38,6 +39,21 @@ const exportedMessage = v.looseObject({
   width: v.optional(v.number()),
   height: v.optional(v.number()),
   duration_seconds: v.optional(v.number()),
+  contact_information: v.optional(
+    v.looseObject({
+      first_name: v.optional(v.string()),
+      last_name: v.optional(v.string()),
+      phone_number: v.optional(v.string()),
+    }),
+  ),
+  location_information: v.optional(v.unknown()),
+  poll: v.optional(
+    v.looseObject({
+      question: v.optional(textSchema),
+      total_voters: v.optional(v.number()),
+      answers: v.optional(v.array(v.looseObject({ text: v.optional(textSchema), voters: v.optional(v.number()) }))),
+    }),
+  ),
 })
 type ExportedMessage = v.InferOutput<typeof exportedMessage>
 
@@ -71,12 +87,11 @@ export interface ImportedChat {
   kind: ChatKind
   /** Listed under `left_chats`: the account was no longer in it when the export was made. */
   left: boolean
+  searchable?: false
   messages: Message[]
 }
 
 export interface DesktopExport {
-  /** The exporting account's user id, from a full export's personal information; a single chat's export has none. */
-  owner: string | null
   chats: ImportedChat[]
   skipped: Partial<Record<SkipReason, number>>
 }
@@ -113,12 +128,15 @@ const isoOf = (unixtime: string | undefined): string | null => {
 }
 
 // Parts of the message's text in order, so joined they give back the text Telegram holds, as a sync saves it.
-const textOf = (message: ExportedMessage): string => {
-  if (message.text_entities) return message.text_entities.map((part) => part.text).join("")
-  const { text } = message
-  if (text === undefined) return ""
-  return typeof text === "string" ? text : text.map((part) => (typeof part === "string" ? part : part.text)).join("")
-}
+const joined = (text: v.InferOutput<typeof textSchema> | undefined): string =>
+  text === undefined
+    ? ""
+    : typeof text === "string"
+      ? text
+      : text.map((part) => (typeof part === "string" ? part : part.text)).join("")
+
+const textOf = (message: ExportedMessage): string =>
+  message.text_entities ? message.text_entities.map((part) => part.text).join("") : joined(message.text)
 
 // A file the export left out is a note in brackets, never a path.
 const pathOf = (value: string | undefined): string | undefined =>
@@ -134,7 +152,27 @@ const MEDIA_KINDS: Record<string, string> = {
   audio_file: "audio",
 }
 
+const contactOf = (contact: NonNullable<ExportedMessage["contact_information"]>): Attachment => {
+  const firstName = contact.first_name || undefined
+  const lastName = contact.last_name || undefined
+  const phone = contact.phone_number || undefined
+  const name = [firstName, lastName].filter(Boolean).join(" ")
+  return {
+    kind: "contact",
+    ...(name ? { name } : {}),
+    contact: {
+      name,
+      ...(firstName ? { firstName } : {}),
+      ...(lastName ? { lastName } : {}),
+      ...(phone ? { phone } : {}),
+    },
+  }
+}
+
 const attachmentsOf = (message: ExportedMessage): Attachment[] => {
+  if (message.contact_information) return [contactOf(message.contact_information)]
+  if (message.poll) return [{ kind: "poll" }]
+  if (message.location_information !== undefined) return [{ kind: "location" }]
   const file = pathOf(message.file)
   const photo = pathOf(message.photo)
   if (message.photo !== undefined) {
@@ -180,6 +218,20 @@ const skipOf = (message: ExportedMessage): SkipReason | undefined => {
   return undefined
 }
 
+// The poll as a sync keeps it in the message's metadata, so a channel's history reads without a `polls show` each.
+const metadataOf = (message: ExportedMessage, file: string | undefined) => {
+  const poll = message.poll && {
+    question: joined(message.poll.question),
+    voters: message.poll.total_voters ?? null,
+    answers: (message.poll.answers ?? []).map((answer) => ({
+      text: joined(answer.text),
+      voters: answer.voters ?? null,
+    })),
+  }
+  if (file === undefined && !poll) return {}
+  return { providerMetadata: { ...(file === undefined ? {} : { exportFile: file }), ...(poll ? { poll } : {}) } }
+}
+
 const toMessage = (chatId: string, owner: string | null, message: ExportedMessage): Message => {
   const sender = senderOf(message.from_id)
   const file = pathOf(message.file) ?? pathOf(message.photo)
@@ -205,13 +257,13 @@ const toMessage = (chatId: string, owner: string | null, message: ExportedMessag
     ...(message.reply_to_message_id === undefined ? {} : { replyToId: String(message.reply_to_message_id) }),
     forwardedFrom: forwardOf(message),
     reactions: null,
-    ...(file === undefined ? {} : { providerMetadata: { exportFile: file } }),
+    ...metadataOf(message, file),
     ...(mentions.length > 0 ? { mentions } : {}),
   }
 }
 
-const count = (skipped: DesktopExport["skipped"], reason: SkipReason, by = 1) => {
-  skipped[reason] = (skipped[reason] ?? 0) + by
+const count = (skipped: DesktopExport["skipped"], reason: SkipReason) => {
+  skipped[reason] = (skipped[reason] ?? 0) + 1
 }
 
 const chatOf = (
@@ -225,7 +277,16 @@ const chatOf = (
     count(skipped, "chat_type_unknown")
     return undefined
   }
-  const chatId = storedPeerId(chat.id, type.peer)
+  // A channel's direct messages are written as a personal chat under the channel's own id.
+  const channelDirect =
+    type.peer === "user" && chat.messages.some((one) => (one as { from_id?: unknown })?.from_id === `channel${chat.id}`)
+  const chatId = storedPeerId(chat.id, channelDirect ? "channel" : type.peer)
+  if (type.kind === "saved" && chatId !== owner)
+    throw new CliError(
+      "validation_error",
+      `this export's Saved Messages are account ${chatId}'s, and this profile is account ${owner} — ` +
+        "import it into the profile signed in to that account",
+    )
   const messages: Message[] = []
   for (const raw of chat.messages) {
     const parsed = v.safeParse(exportedMessage, raw)
@@ -238,7 +299,14 @@ const chatOf = (
     else messages.push(toMessage(chatId, owner, parsed.output))
   }
   const title = type.kind === "saved" ? "Saved Messages" : (chat.name ?? null)
-  return { id: chatId, title, kind: type.kind, left, messages }
+  return {
+    id: chatId,
+    title,
+    kind: type.kind,
+    left,
+    ...(chat.id === BOTFATHER && type.peer === "user" ? { searchable: false as const } : {}),
+    messages,
+  }
 }
 
 const refuse = (path: string, why: string) =>
@@ -258,8 +326,9 @@ export const readDesktopExport = (path: string, owner: string): DesktopExport =>
   if (size > MAX_EXPORT_BYTES)
     throw new CliError(
       "validation_error",
-      `${path} is ${Math.ceil(size / 1024 / 1024)} MB; tg imports an export of up to ${MAX_EXPORT_BYTES / 1024 / 1024} MB ` +
-        "at once — in Telegram Desktop, export the large chats one at a time (the chat's menu → Export chat history) " +
+      `${path} is ${Math.ceil(size / 1024 / 1024)} MB; tg imports an export of up to ` +
+        `${MAX_EXPORT_BYTES / 1024 / 1024} MB at once — in Telegram Desktop, export the large chats one at a time ` +
+        "(the chat's menu → Export chat history) " +
         "or a shorter date range, and import each file",
     )
   let raw: unknown
@@ -273,7 +342,7 @@ export const readDesktopExport = (path: string, owner: string): DesktopExport =>
   const single = v.safeParse(exportedChat, raw)
   if (single.success) {
     const chat = chatOf(single.output, false, owner, skipped)
-    return { owner: null, chats: chat ? [chat] : [], skipped }
+    return { chats: chat ? [chat] : [], skipped }
   }
   const full = v.safeParse(fullExport, raw)
   if (!full.success || (!full.output.chats && !full.output.left_chats))
@@ -289,5 +358,5 @@ export const readDesktopExport = (path: string, owner: string): DesktopExport =>
     ...(full.output.chats?.list ?? []).map((chat) => chatOf(chat, false, owner, skipped)),
     ...(full.output.left_chats?.list ?? []).map((chat) => chatOf(chat, true, owner, skipped)),
   ].filter((chat): chat is ImportedChat => chat !== undefined)
-  return { owner: exporter === undefined ? null : String(exporter), chats, skipped }
+  return { chats, skipped }
 }
