@@ -3,6 +3,42 @@
 Notable changes to `@wirecat/tg-cli`. One section per version, newest first; versions follow
 [semantic versioning](https://semver.org), so before `1.0.0` the command interface may still change.
 
+## 0.144.1 — 01.12.2026
+
+### Added
+
+- **`search all --quick`** finds words and word starts only, for typing as you go: no meaning, no typo fixes, and it
+  writes nothing. Built on @wirecat/cli-core 3.6.0 and @wirecat/cli-base 3.1.4 (were 3.4.1 and 2.1.0).
+- **`tg <profile> import <result.json>`** loads a Telegram Desktop JSON export, a full one or one chat's, into the
+  profile's local store, keyed as a sync keys chats and messages: a second import or a later sync adds no copies, and
+  what the store already holds is left as it is. Chats the account had left are marked left. Service messages are
+  skipped, attachments are named and never copied, and `--dry-run` counts what it would add and skip.
+  Writing asks for `--yes` (`permissions.store.import`, `ask` by default).
+
+### Fixed
+
+- **A search never writes to the local store**, so a store this CLI may not write is searched too. A command that
+  writes indexes what it stored when it closes the store.
+- **The release checks keep passing after 2026-12-11.** cli-base 2.x's audit named shared differences due on
+  2026-11-27, which cli-base 3.1.4 has reviewed.
+- **cli-core 3.8.10** (was 3.8.7). An imported sheet can name a message's people by e-mail, phone, page or handle, and a
+  person an import made with no name takes the first name a later record gives.
+- **Commands that only read the local store open it read-only.** `tg tasks list`, `tasks related`, `tasks categories`,
+  `tags list`, `store status`, `conversations list`, `mentions list`, `searches list`, `config show` and the other
+  local reads opened it writable. On a store an older build left behind, each one upgraded it and built indexes first,
+  also when sent to `tg commands --serve`. They now read the store as it is; `tg store migrate`, a sync or a command
+  that writes does that work. Built on @wirecat/cli-core 3.8.3 (was 3.6.0).
+- **`search all` reads faster, and an ordinary word in a question no longer names a contact** (cli-core 3.8.4, was
+  3.8.3). In "when is the cupping at the shop?", "shop" no longer matches a contact saved as "Small appliance shop".
+- **`messages press` refuses the owner's one-time review buttons.** tg now hands cli-core what a callback button
+  sends the bot, so cli-core can refuse a button meant for the owner's own hand (reason `press.owner-hand-only`).
+  The data is never printed; data that is not UTF-8 text is left out.
+
+### Security
+
+- **cli-base 3.1.7** (was 3.1.4), whose cross-spawn 7.1.0 is past GHSA-ghv9-86vm-4v8m (critical), and **cli-core
+  3.8.7** (was 3.8.4). The release audit installs the packed package with npm, where a pnpm override does not reach.
+
 ## 0.144.0 — 29.11.2026
 
 ### Added
