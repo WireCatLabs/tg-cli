@@ -51,6 +51,7 @@ import { CONFIG, TG } from "./app.js"
 import { needsBotApi } from "./bot-api-need.js"
 import { botMcp, TELEGRAM_BOT } from "./commands/bot.js"
 import { type Environment, SKILL, TELEGRAM } from "./commands/context.js"
+import { importCommand } from "./commands/import.js"
 import { withProxySecrets } from "./commands/proxy-config.js"
 import { sessionCommand } from "./commands/session.js"
 import { setupCommand } from "./commands/setup.js"
@@ -169,6 +170,7 @@ export const definition: ProgramDefinition = {
     serverCommand(TELEGRAM, { unit: { noRestartOn: NO_RESTART_ON } }),
     scheduleCommand(TELEGRAM),
     storeCommand(TELEGRAM),
+    importCommand(),
     conversationsCommand(TELEGRAM),
     attachmentsCommand(TELEGRAM),
     tagsCommand(TELEGRAM),
