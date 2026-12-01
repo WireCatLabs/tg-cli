@@ -1,0 +1,143 @@
+import { CliError } from "@wirecat/cli-base"
+import { annotate } from "@wirecat/cli-base/commands"
+import {
+  type AccountKey,
+  itemOf,
+  LOCAL_WRITE,
+  levelFor,
+  type Message,
+  type MessageStore,
+  type MessengerContext,
+  messengerContext,
+  renderAnswer,
+  snakeKeys,
+} from "@wirecat/cli-core"
+import { Command } from "commander"
+import type { DesktopExport, ImportedChat } from "../telegram/desktop-export.js"
+import { TELEGRAM } from "./context.js"
+
+const BATCH = 1000
+const PERMISSION = "store.import"
+
+interface Counts {
+  chats: { new: number; known: number; left: number }
+  messages: { new: number; unchanged: number }
+}
+
+/** The same gate as cli-core's `store import`: `ask` by default, so an unattended run needs --yes. */
+const refuseUnpermitted = (context: MessengerContext, yes: boolean) => {
+  const { settings } = context
+  const { level, key } = levelFor(settings.permissions, PERMISSION)
+  if (level === "allow" || (level === "ask" && (yes || context.agent))) return
+  const source = `permissions.${key} is ${level}, from the ${settings.permissionSources[key ?? ""] ?? "default"}`
+  if (level === "ask")
+    throw new CliError(
+      "confirmation_required",
+      `import writes into profile ${settings.profile}'s store (${source}) — ` +
+        "add --yes, or --dry-run to see the counts",
+      { permission: PERMISSION },
+    )
+  throw new CliError("permission_error", `profile ${settings.profile} does not let ${PERMISSION} write (${source})`, {
+    permission: PERMISSION,
+  })
+}
+
+/** A person the store already knows keeps the name a sync saved: the export holds the name as it was back then. */
+const knownNames = (store: MessageStore, provider: AccountKey["provider"]) => {
+  const names = new Map<string, string | null>()
+  return async (message: Message): Promise<Message> => {
+    const { senderId } = message
+    if (senderId === null || message.senderIsChat) return message
+    if (!names.has(senderId)) {
+      const person = await store.people.personOf({ provider, id: senderId })
+      const identity = person?.identities.find((one) => one.provider === provider && one.id === senderId)
+      names.set(senderId, identity?.name ?? null)
+    }
+    const name = names.get(senderId)
+    return name ? { ...message, senderName: name } : message
+  }
+}
+
+/**
+ * Only what the store does not hold yet: a message or chat a sync saved carries more than the export (reactions,
+ * views, links, topics), and writing the export's copy over it would lose that.
+ */
+const importChat = async (
+  store: MessageStore,
+  account: AccountKey,
+  chat: ImportedChat,
+  counts: Counts,
+  write: boolean,
+  named: (message: Message) => Promise<Message>,
+) => {
+  const known = (await store.chats.chatKind(account, chat.id)) !== undefined
+  if (known) counts.chats.known++
+  else {
+    counts.chats.new++
+    if (chat.left) counts.chats.left++
+  }
+  const fresh = []
+  for (const message of chat.messages) {
+    if (known && (await store.messages.message(account, message.id, { chatId: chat.id }))) counts.messages.unchanged++
+    else fresh.push(message)
+  }
+  counts.messages.new += fresh.length
+  if (!write) return
+  if (!known) {
+    const newest = chat.messages.reduce<string | null>(
+      (at, one) => (at && at > one.timestamp ? at : one.timestamp),
+      null,
+    )
+    await store.chats.saveChats(account, [
+      {
+        id: chat.id,
+        title: chat.title,
+        kind: chat.kind,
+        lastMessageAt: newest,
+        // A chat the account still had stays as a sync would make it; a later full chat list marks it if it is gone.
+        ...(chat.left ? { membershipState: "left" as const } : {}),
+        ...(chat.searchable === false ? { searchable: false as const } : {}),
+      },
+    ])
+  }
+  for (let at = 0; at < fresh.length; at += BATCH) {
+    const batch = await Promise.all(fresh.slice(at, at + BATCH).map(named))
+    await store.messages.saveMessages(account, chat.id, batch, { via: "import" })
+  }
+}
+
+/** `import` — a Telegram Desktop JSON export into this profile's own history, as a sync would have saved it. */
+export const importCommand = (): Command =>
+  annotate(new Command("import"), {
+    output: { entity: "telegram_import" },
+    effects: LOCAL_WRITE,
+    examples: ["tg personal import ~/Downloads/Telegram/result.json --yes"],
+  })
+    .summary("load a Telegram Desktop JSON export into this profile's local store")
+    .description(
+      "load result.json from Telegram Desktop's export (Settings → Advanced → Export Telegram data, format JSON) " +
+        "or one chat's export into this profile's local store, keyed as a sync keys chats and messages: what the " +
+        "store already holds is left as it is, so a second import or a later sync adds no copies. Chats the " +
+        "account had left are marked left. Service messages are skipped; attachments are named, never copied. " +
+        "Nothing connects to Telegram. Asks for --yes unless permissions.store.import is allow",
+    )
+    .argument("<path>", "result.json of a full export, or the JSON of one chat's export")
+    .option("--dry-run", "count what would be added and skipped; change nothing")
+    .action(async function (this: Command, path: string) {
+      const context = messengerContext(this, TELEGRAM)
+      const dryRun = this.opts<{ dryRun?: boolean }>().dryRun === true
+      const yes = this.optsWithGlobals<{ yes?: boolean }>().yes === true
+      const answer = await context.withStore(
+        async (store, account) => {
+          if (!dryRun) refuseUnpermitted(context, yes)
+          const { readDesktopExport } = await import("../telegram/desktop-export.js")
+          const parsed: DesktopExport = readDesktopExport(path, account.account)
+          const counts: Counts = { chats: { new: 0, known: 0, left: 0 }, messages: { new: 0, unchanged: 0 } }
+          const named = knownNames(store, account.provider)
+          for (const chat of parsed.chats) await importChat(store, account, chat, counts, !dryRun, named)
+          return { profile: context.profile, account: account.account, dryRun, ...counts, skipped: parsed.skipped }
+        },
+        dryRun ? { readOnly: true } : {},
+      )
+      renderAnswer(this, context, itemOf(snakeKeys(answer)))
+    })

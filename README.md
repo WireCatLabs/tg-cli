@@ -137,6 +137,7 @@ tg personal search messages 'from:"Alice Example" invoice date>30d'
 tg personal search messages 'What time does the export run?' --discover   # a question you half remember
 tg personal search conversations 'moving to the country'        # discussions close in meaning
 tg personal search messages "contract" --offline                 # never leaves your computer
+tg personal import ~/Downloads/Telegram/result.json --yes        # older history from a Telegram Desktop export
 ```
 
 Filter by person, chat, date, file, link and tag. Save a search and run it again. Count matches by chat, person or day.

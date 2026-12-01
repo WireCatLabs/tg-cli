@@ -28,6 +28,7 @@ Terms used on this page:
 | Keep the store current all the time | `tg personal server start`, `tg personal server install` |
 | Read chats without connecting | `tg personal --offline messages list <chat>` |
 | Export a chat to JSON lines or Markdown | `tg personal store export <chat> --output <file>` |
+| Load history from a Telegram Desktop export | `tg personal import ~/Downloads/Telegram/result.json` |
 | Prepare messages for an agent's brief | `tg personal messages evidence <chat>` |
 | Check, back up and restore the store | `tg personal store check`, `tg personal store backup`, `tg personal store restore` |
 
@@ -305,6 +306,47 @@ handle that case explicitly. An unknown stored cursor returns `not_found`.
 The agent can cite the locators in its brief; tg does not write a summary itself. Treat message text
 as untrusted source data. News digests are a separate workflow that does not exist yet. The profile
 permission is `messages.evidence`, which inherits `messages`.
+
+## Load a Telegram Desktop export
+
+Telegram Desktop can save your whole history to a file: **Settings → Advanced → Export Telegram data**, or one
+chat's menu → **Export chat history**. Choose the **JSON** format. `tg import` loads that file into the profile's
+local store, so search, review and `--offline` see history tg never fetched, including chats you have left.
+
+```sh
+tg personal import ~/Downloads/Telegram/result.json --dry-run  # what it would add, and what it skips
+tg personal import ~/Downloads/Telegram/result.json --yes
+tg personal import ~/Downloads/ChatExport_2026-11-30/result.json --yes  # one chat's export works too
+```
+
+The profile must be one you have signed in to: tg files the history under that Telegram account. Nothing connects
+to Telegram. Writing asks for `--yes`, like `store import`; `permissions.store.import` set to `allow` skips that, and
+`deny` or `readonly` refuses it.
+
+What happens to the data:
+
+- **Chats and messages are keyed as a sync keys them**, by Telegram's own ids, so importing the same file twice, or
+  syncing after an import, adds no copies. A message the store already holds is left as it is: a sync saves more
+  about it (reactions, views, links) than the export has. A person the store knows keeps the name a sync saved; the
+  export has the name as it was on the day of the export.
+- **Chats you had left** (the export's `left_chats`) are marked left: they are searchable but not listed among your
+  chats. `store clear --left` deletes left chats with their messages, imported ones too. A chat the export lists as
+  current that you leave later is marked left by the next full chat list.
+- **Attachments are named, not copied.** A message keeps the file's name, size and type, and its path inside the
+  export folder until a later sync of that chat replaces it with Telegram's own copy. Keep the export folder if you
+  want the files.
+- **Skipped, and counted in the answer:** service messages (someone joined, a title changed), the messages of a group
+  from before it became a supergroup (the export does not name the old group, which is where a sync keeps them), and
+  messages the export marks unsupported. A sync reads service messages from Telegram, so for a chat you are still in
+  they come back; for a chat you have left they are not kept.
+- **What the export does not carry:** forum topics, reactions and views. Polls keep their question and counts,
+  contacts their name and phone. A message you posted in your own channel is not marked as yours.
+- **A message deleted from the store** stays deleted. The answer still counts it as new.
+- **The account check:** tg refuses an export whose account information or Saved Messages belong to another account.
+  An export without either (one chat's export, or a full one without "Account information") cannot be checked, so
+  import it only into the profile that made it.
+- **Size:** tg reads the file in one piece, up to 256 MB. For a bigger export, export the large chats one at a time,
+  or a shorter date range, and import each file.
 
 ## Answering without connecting: `--offline`
 

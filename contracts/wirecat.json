@@ -2287,6 +2287,17 @@
     },
     {
       "path": [
+        "import"
+      ],
+      "summary": "load a Telegram Desktop JSON export into this profile's local store",
+      "effects": {
+        "remote": "none",
+        "local": "write"
+      },
+      "entity": "telegram_import"
+    },
+    {
+      "path": [
         "conversations",
         "list"
       ],

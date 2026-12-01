@@ -143,7 +143,7 @@ const kindOf = (peer: Peer): ChatKind => {
 }
 
 // Telegram's own bot that makes bots: every token it hands out is in this chat.
-const BOTFATHER = 93372553
+export const BOTFATHER = 93372553
 
 /** A chat as a peer alone describes it — no unread count or last message, which only a dialog carries. */
 export const peerToChat = (peer: Peer, extra: Record<string, unknown> = {}): Chat => {
