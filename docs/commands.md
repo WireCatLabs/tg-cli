@@ -4449,9 +4449,9 @@ tg mentions rebuild [kind]
 
 | Argument | | What it is |
 |---|---|---|
-| `kind` | optional | only this kind: person-name after people were added or renamed. One of: `phone`, `email`, `url`, `document`, `person-name`, `place`. |
+| `kind` | optional | only this kind: person-name after people were added or renamed. One of: `phone`, `email`, `url`, `document`, `person-name`, `place`, `tracker-key`. |
 
-**Returns:** mention rebuild — messages, attachments, documents, notes, emails, mentions; every field: tg commands info mentions rebuild
+**Returns:** mention rebuild — messages, attachments, documents, notes, emails, tracker_items, mentions; every field: tg commands info mentions rebuild
 
 **Example:** `tg personal mentions rebuild`, `tg personal mentions rebuild person-name`
 
