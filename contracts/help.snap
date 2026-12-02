@@ -9,8 +9,8 @@ What you can do:
   tasks agenda                       tasks due, replies you owe, replies you wait for
   inbox --transcribe                 unread in every chat, voice as text; marks nothing read by default
   search conversations "<question>"  ask in your own words: who said, advised or sent what
-  search all invoice                 messages and notes, from the local store and Telegram's server
-  attachments extract                text of PDFs and documents, ready for search
+  search all invoice --compact       messages and notes, one line per hit, local and on Telegram
+  messages sync <chat> --last 100    bring a chat's history into the local store
   schedule agent …                   an agent on a timer; it runs read-only and can never send
   mcp serve --permission …           your account in any agent, with messages.send=deny
 
