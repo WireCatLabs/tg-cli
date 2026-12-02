@@ -290,6 +290,8 @@ describe("contacts list", () => {
 })
 
 describe("messages", () => {
+  afterEach(() => vi.unstubAllEnvs())
+
   it("pin --notify tells the chat, a pin without it is quiet", async () => {
     const asked: boolean[] = []
     const adapter = scripted({
@@ -389,6 +391,7 @@ describe("messages", () => {
   })
 
   it("contacts context --chat reads one person's newest by sender with --sync-first, short unless -v", async () => {
+    vi.stubEnv("TZ", "Europe/Madrid")
     const said = (id: string) =>
       message(id, { senderId: "778", senderName: "Bea", timestamp: `2026-09-26T10:0${id}:00.000Z` })
     const asked: string[] = []
@@ -414,8 +417,8 @@ describe("messages", () => {
     expect(short.code, short.stderr.join("")).toBe(0)
     expect(asked).toEqual(["-1001234567890:778:2"])
     expect(JSON.parse(short.stdout[0] ?? "null").item.chats[0].messages).toEqual([
-      { at: "2026-09-26T10:02:00.000Z", text: "synthetic text 2" },
-      { at: "2026-09-26T10:03:00.000Z", text: "synthetic text 3" },
+      { at: "2026-09-26T10:02:00.000Z", at_local: "2026-09-26T12:02:00.000+02:00", text: "synthetic text 2" },
+      { at: "2026-09-26T10:03:00.000Z", at_local: "2026-09-26T12:03:00.000+02:00", text: "synthetic text 3" },
     ])
     expect(detailed.code, detailed.stderr.join("")).toBe(0)
     expect(JSON.parse(detailed.stdout[0] ?? "null").item.chats[0].messages[0]).toHaveProperty("locator")

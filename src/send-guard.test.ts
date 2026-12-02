@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { CliError, captureStreams, memoryKeyring } from "@wirecat/cli-base"
 import { SendJournal, sendsPathFor } from "@wirecat/cli-core"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { TG } from "./app.js"
 import type { Adapter } from "./commands/context.js"
 import { pathsFor } from "./paths.js"
@@ -260,6 +260,8 @@ describe("the send guard in front of messages send", () => {
 })
 
 describe("the send guard in front of the other writes", () => {
+  afterEach(() => vi.unstubAllEnvs())
+
   it("**counts an edit toward the hourly limit**, and journals it as an edit without the text", async () => {
     configure({ "g-edit": { sends_per_hour: 2 } })
     const { adapter, edited } = telegram()
@@ -962,6 +964,7 @@ describe("the send guard in front of the other writes", () => {
   })
 
   it("**lists who reacted**, by one reaction and a cursor, refusing with a reason where Telegram hides the list", async () => {
+    vi.stubEnv("TZ", "Europe/Madrid")
     const asked: unknown[] = []
     let hidden = false
     const adapter = scripted({
@@ -991,7 +994,12 @@ describe("the send guard in front of the other writes", () => {
 
     const body = JSON.parse(listed.stdout[0] ?? "")
     expect(body.items).toEqual([
-      { person: { id: "41", name: "Ana", username: null }, reaction: "🔥", reacted_at: "2026-09-21T14:13:20.000Z" },
+      {
+        person: { id: "41", name: "Ana", username: null },
+        reaction: "🔥",
+        reacted_at: "2026-09-21T14:13:20.000Z",
+        reacted_at_local: "2026-09-21T16:13:20.000+02:00",
+      },
     ])
     expect(body.page).toMatchObject({ mode: "cursor", has_more: true, next_cursor: "next" })
     expect(asked[0]).toEqual({ limit: 1, emoji: "🔥", cursor: "first" })
