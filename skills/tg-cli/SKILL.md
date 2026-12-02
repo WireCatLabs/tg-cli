@@ -1,10 +1,10 @@
 ---
 name: tg-cli
 description: >-
-  The owner's personal Telegram through tg: bring chats into the local store, read around a message, send, edit or
-  delete, set up and log in. Use when the request is about Telegram: a named chat, group, channel, bot or contact,
-  sending there, or syncing its history. To find what someone said, start with `wcat search all`; tg's own search is
-  the fallback.
+  The owner's personal Telegram through tg: bring chats into the local store, send, edit, forward or delete messages,
+  set up and log in. Use to send or change something in Telegram or to sync a chat. To find or read what was said
+  (even when the question names Telegram), start with `wcat search all`; tg's own search and reads are the fallback
+  when wcat is not installed.
 metadata:
   openclaw:
     requires:
