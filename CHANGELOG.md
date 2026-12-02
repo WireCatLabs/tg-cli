@@ -3,6 +3,27 @@
 Notable changes to `@wirecat/tg-cli`. One section per version, newest first; versions follow
 [semantic versioning](https://semver.org), so before `1.0.0` the command interface may still change.
 
+## 0.144.2 — 03.12.2026
+
+### Fixed
+
+- **The agent skill starts a question with `wcat search all`** and falls back to tg's own search when wcat is not
+  installed; tg stays the tool to sync, read around a message and send. `SKILL.md` is 5.8 KB (was 9.2 KB), with
+  the detail in its reference files. `tg --help` suggests `search all … --compact` and `messages sync`, and
+  `tg setup --help` is shorter.
+- **The agent skill no longer claims every Telegram question.** Its description keeps syncing, sending, changing
+  and setting up for tg, and says to find or read what was said with `wcat search all` first, even when the question
+  names Telegram; tg's own search and reads are the fallback when wcat is not installed.
+- **A stored read with no session answers from the local store**, as with `--offline`, and says so, instead of
+  failing on the sign-in. tg moves to cli-core 3.10.1 and cli-base 3.2.3, which also stops the crash when two
+  cli-base copies share one npm tree.
+- **Times show in your own time zone, with the offset** (cli-core 3.9.0, cli-base 3.2.1). Text lines read `2026-01-15 00:30 +01:00`
+  instead of a bare UTC time, and `--compact` rows print the whole date with its year and offset, not `06-10 12:33`.
+  A `--json` answer keeps every UTC field and adds `<field>_local` beside it, such as `reacted_at_local` in
+  `reactions list`, `since_local` and `until_local` in `stats chats official`, and `at_local` in `contacts context`.
+- **`tg bot api --help` no longer lists all 185 commands**: it gives their count and points to
+  `tg commands bot api`.
+
 ## 0.144.1 — 01.12.2026
 
 ### Added
