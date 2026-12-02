@@ -2,7 +2,9 @@
 
 Read when a first search found nothing useful, the owner gave known words, a date, a file type or a chat, or the answer needs more than one hit.
 
-Contents: [The question path in full](#the-question-path-in-full) ·
+## Contents
+
+[The question path in full](#the-question-path-in-full) ·
 [Finding an agreement, a document or meeting context](#finding-an-agreement-a-document-or-meeting-context) ·
 [Evidence for a chat brief](#evidence-for-a-chat-brief) · [Freshness and threads](#freshness-and-threads) ·
 [Conversations (threads by meaning)](#conversations-threads-by-meaning) · [Pictures](#pictures) ·

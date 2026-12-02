@@ -2,7 +2,9 @@
 
 Read before a send, edit, forward, reply, draft, scheduled message, attachment, forum topic or a change to the chat list.
 
-Contents: [Reading](#reading) · [Sending](#sending) · [Telegram drafts](#telegram-drafts) ·
+## Contents
+
+[Reading](#reading) · [Sending](#sending) · [Telegram drafts](#telegram-drafts) ·
 [Message permalinks](#message-permalinks) · [Your own chat list and folders](#your-own-chat-list-and-folders) ·
 [Forum topics](#forum-topics) · [Invite links](#invite-links)
 
