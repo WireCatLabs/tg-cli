@@ -46,12 +46,9 @@ const setupCommandDefinition = () =>
     .addHelpText(
       "after",
       "\nExamples:\n" +
-        "  tg personal setup                Guided setup of profile personal in your local terminal\n" +
         "  tg personal setup --agent codex  Install the skill for Codex\n" +
         "  tg work setup --agent claude     Set up a separate work profile\n" +
-        "  tg personal setup --app browser  Get app ID/hash through my.telegram.org\n" +
         "  tg personal setup --method phone Use a phone login instead of QR\n" +
-        "\nThe first word names the profile; every later command names it too.\n" +
         "\nAllow about 5 minutes. App registration and account login are separate steps.\n" +
         "Scan the QR in Telegram: Settings > Devices > Link Desktop Device.\n" +
         "Enter codes, app hashes and passwords only in the terminal.\n" +
