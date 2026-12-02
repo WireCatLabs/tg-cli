@@ -46,6 +46,10 @@ describe("a command group given no subcommand, at a terminal", () => {
       expect(stdout).toEqual([])
       expect(help).not.toContain("(outputHelp)")
       expect(help).toMatch(new RegExp(`Usage: tg (<profile> )?${path.join(" ")} `))
+      if (help.includes("too many to list here")) {
+        expect(help).toContain(`tg commands ${path.join(" ")}`)
+        return
+      }
       for (const subcommand of subcommands) expect(help).toMatch(new RegExp(`^\\s+${subcommand}\\b`, "m"))
     },
   )

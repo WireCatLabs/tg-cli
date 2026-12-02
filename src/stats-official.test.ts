@@ -1,5 +1,5 @@
 import type { OfficialChatStats } from "@wirecat/cli-core"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { scripted, tg } from "./testing/scripted.js"
 
 const stats: OfficialChatStats = {
@@ -25,7 +25,10 @@ const stats: OfficialChatStats = {
 }
 
 describe("tg stats chats official", () => {
+  afterEach(() => vi.unstubAllEnvs())
+
   it("prints Telegram's statistics as one JSON object and names a missing graph on stderr", async () => {
+    vi.stubEnv("TZ", "Europe/Madrid")
     const officialChatStats = vi.fn(async () => stats)
     const result = await tg(["stats", "chats", "official", "@valencia_expats", "--json"], {
       adapter: () => scripted({ officialChatStats }),
@@ -37,7 +40,9 @@ describe("tg stats chats official", () => {
       title: "Valencia expats",
       kind: "group",
       since: "2026-09-29T00:00:00.000Z",
+      since_local: "2026-09-29T02:00:00.000+02:00",
       until: "2026-10-06T00:00:00.000Z",
+      until_local: "2026-10-06T02:00:00.000+02:00",
       totals: stats.totals,
       top: {
         posters: [{ person_ref: "contact:telegram/777", name: "Ana", messages: 40, average_chars: 85 }],
