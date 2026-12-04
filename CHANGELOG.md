@@ -3,6 +3,15 @@
 Notable changes to `@wirecat/tg-cli`. One section per version, newest first; versions follow
 [semantic versioning](https://semver.org), so before `1.0.0` the command interface may still change.
 
+## 0.144.3 — 04.12.2026
+
+### Fixed
+
+- **tg reads the shared local store again after another WireCat tool moved it to version 89.** It used to stop with
+  "can't read storage (schema 89)". tg moves to cli-core 3.12.2 and cli-base 3.2.5. Shared syncs under `--json` now
+  print their progress to stderr for WireCat Desktop, and `tg doctor` prints a line on stderr, with the command that
+  fixes it, when the guide for agents is not installed.
+
 ## 0.144.2 — 03.12.2026
 
 ### Fixed
