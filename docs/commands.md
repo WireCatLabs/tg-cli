@@ -2525,16 +2525,12 @@ allowed: no yes needed; ask: --yes needed, an agent may pass it; denied: refused
 **Changes something on this computer only.**
 
 ```sh
-tg models chats set <mode> [options]
+tg models chats set <mode>
 ```
 
 | Argument | | What it is |
 |---|---|---|
 | `mode` | required | allowed, ask or denied. |
-
-| Option | What it does |
-|---|---|
-| `--from-app` | you did this in WireCat Desktop. |
 
 **Returns:** chat sending — mode, meaning, since, since_local, changed; every field: tg commands info models chats set
 
