@@ -3,6 +3,16 @@
 Notable changes to `@wirecat/tg-cli`. One section per version, newest first; versions follow
 [semantic versioning](https://semver.org), so before `1.0.0` the command interface may still change.
 
+## 0.144.7 — 05.12.2026
+
+### Fixed
+
+- **A `tg` MCP entry survives a Node upgrade with nvm.** `tg <profile> mcp add` and `tg <profile> mcp config` named
+  nvm's Node for one exact version (`~/.nvm/versions/node/v24.19.0/bin/node`), so the entry broke once that version
+  was uninstalled. When the stable link `~/.local/share/wirecat/node` leads to the Node that runs tg, the entry now
+  names the link, as the `tg serve` unit does. Run `tg <profile> mcp add <client>` once to rewrite an entry. tg moves
+  to cli-core 3.14.2.
+
 ## 0.144.6 — 05.12.2026
 
 ### Fixed
