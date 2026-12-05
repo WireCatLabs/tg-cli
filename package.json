@@ -77,7 +77,7 @@
     "@mtcute/markdown-parser": "0.32.7",
     "@mtcute/wasm": "0.32.6",
     "@wirecat/cli-base": "3.2.8",
-    "@wirecat/cli-core": "3.13.1",
+    "@wirecat/cli-core": "3.14.0",
     "commander": "15.0.0",
     "undici": "8.12.3",
     "valibot": "1.5.0"
