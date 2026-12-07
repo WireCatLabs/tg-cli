@@ -145,7 +145,7 @@ const pathOf = (value: string | undefined): string | undefined =>
 // mtcute's media type names, which a sync saves as the attachment's kind.
 const MEDIA_KINDS: Record<string, string> = {
   sticker: "sticker",
-  video_message: "video",
+  video_message: "video_note",
   voice_message: "voice",
   animation: "video",
   video_file: "video",
