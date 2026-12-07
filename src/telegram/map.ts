@@ -368,7 +368,10 @@ export const attachmentsOf = (media: MessageMedia): Attachment[] => {
     const value = (media as unknown as Record<string, unknown>)[name]
     return value === null || value === "" ? undefined : (value as T)
   }
-  const attachment: Attachment = { kind: media.type }
+  // A round video is how people talk on camera; its own kind lets it be transcribed like a voice note.
+  const attachment: Attachment = {
+    kind: media.type === "video" && read<boolean>("isRound") ? "video_note" : media.type,
+  }
   const name = read<string>("fileName")
   const mime = read<string>("mimeType")
   const size = read<number>("fileSize")

@@ -163,6 +163,10 @@ describe("a message's details", () => {
     expect(toMessage(with_({ media: { type: "voice", duration: 4, fileName: "" } })).attachments).toEqual([
       { kind: "voice", duration: 4 },
     ])
+    expect(toMessage(with_({ media: { type: "video", isRound: true, duration: 9 } })).attachments).toEqual([
+      { kind: "video_note", duration: 9 },
+    ])
+    expect(toMessage(with_({ media: { type: "video", isRound: false } })).attachments).toEqual([{ kind: "video" }])
   })
 
   it("names what it answers and its forum topic", () => {
