@@ -292,6 +292,18 @@ describe("tg <profile> import", () => {
     expect((await stored(env.MESSAGING_STORE, SHORT_CHANNEL)).chat).toBeUndefined()
   })
 
+  it("imports on a readonly store.import with --yes, as it only adds to this computer's store", async () => {
+    const { root, env, tg } = setUp()
+    expect((await tg(["personal", "messages", "list", SUPERGROUP, "--json"])).code).toBe(0)
+    const path = write(root, "result.json", desktopExport)
+    expect((await tg(["personal", "config", "set", "permissions.store.import", "readonly"])).code).toBe(0)
+    const unconfirmed = await tg(["personal", "import", path, "--json"])
+    expect(JSON.parse(unconfirmed.stderr).error.code).toBe("confirmation_required")
+    const imported = await tg(["personal", "import", path, "--yes", "--json"])
+    expect(imported.code, imported.stderr).toBe(0)
+    expect((await stored(env.MESSAGING_STORE, SHORT_CHANNEL)).chat).toBeDefined()
+  })
+
   it("refuses an export another account made", async () => {
     const { root, tg } = setUp()
     expect((await tg(["personal", "messages", "list", SUPERGROUP, "--json"])).code).toBe(0)

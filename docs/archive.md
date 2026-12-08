@@ -321,7 +321,7 @@ tg personal import ~/Downloads/ChatExport_2026-11-30/result.json --yes  # one ch
 
 The profile must be one you have signed in to: tg files the history under that Telegram account. Nothing connects
 to Telegram. Writing asks for `--yes`, like `store import`; `permissions.store.import` set to `allow` skips that, and
-`deny` or `readonly` refuses it.
+`deny` refuses it. `readonly` still lets it run with `--yes`: the import only adds to the copy on this computer.
 
 What happens to the data:
 

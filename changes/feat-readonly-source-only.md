@@ -7,3 +7,6 @@
   commands and names `tg_read`. Sends, edits, deletes, reactions and other changes on Telegram stay refused, and so do
   `store reset|clear|import|restore`. `chats rules set|unset` run under `readonly` too, still behind
   `permissions.mcp.authority` for an agent. The skill and the MCP, permissions and remote pages say so.
+- **`import` runs where `permissions.store.import` is `readonly`**, still with `--yes`: it only adds a Telegram
+  Desktop export to the copy on this computer, so it is a read under the new rule and runs through `tg_read`. `deny`
+  still refuses it.
