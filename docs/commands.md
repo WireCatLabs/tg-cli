@@ -14,7 +14,7 @@ tg [profile] [options] <resource> <verb> [arguments]
 ```
 
 **The first word is the profile** when it is not a command: `tg work chats list` lists the chats of
-profile `work`. `TG_PROFILE` does the same for a whole shell session. **No profile is assumed**, not even
+profile `work`. `WCTG_PROFILE` does the same for a whole shell session. **No profile is assumed**, not even
 the only one: without either, a command that uses an account stops with exit 2 and lists the profiles on
 this computer. Commands that use no
 account (`--help`, `--version`, `commands`, `skill show`, `session list`, `config show`) run
@@ -2992,7 +2992,7 @@ tg schedule command <name> <args> [options]
 
 ### `tg schedule agent`
 
-start an agent (claude, codex, gemini, cursor, opencode, openclaw, hermes, grok, kimi) with a prompt on a timer; it runs with TG_READ_ONLY=1, so it reads and drafts and cannot send, and its own limits hold it to these CLIs' commands; an agent with no such limit is refused (`schedule agents list` says which) — its answer is kept and you are notified
+start an agent (claude, codex, gemini, cursor, opencode, openclaw, hermes, grok, kimi) with a prompt on a timer; it runs with WCTG_READ_ONLY=1, so it reads and drafts and cannot send, and its own limits hold it to these CLIs' commands; an agent with no such limit is refused (`schedule agents list` says which) — its answer is kept and you are notified
 
 **Changes something on this computer only.**
 

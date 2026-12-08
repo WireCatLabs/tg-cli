@@ -7865,7 +7865,7 @@
     "storeReset": null,
     "storage": {
       "app": "tg-cli",
-      "env": "TG"
+      "env": "WCTG"
     },
     "settings": null,
     "accountRemove": {
