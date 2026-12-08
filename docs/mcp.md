@@ -213,6 +213,8 @@ terminal:
   `mcp` and `bot mcp` alone only print their help.
 - **Removing an account**: `account remove` signs a profile out and forgets it on this computer, so only you start
   it.
+- **Unlinking a person**: `contacts unlink` splits an identity off a person in your address book, which only you
+  decide.
 - **Long-running commands**: `watch`, `serve` and `bot watch` run until you stop them, and an agent call must
   return. The MCP server itself (`mcp serve`, `bot mcp serve`) is left out for the same reason, and so is
   `mcp server` and `mcp server start|stop|status`, which run it in the background.
@@ -223,6 +225,9 @@ terminal:
   agent never starts another one through it.
 - **Running a schedule file**: `schedule exec` is what an installed timer runs. An agent runs a saved schedule by its
   name instead.
+
+Over MCP, `messages download` without `output_dir` saves into your `~/Downloads` folder, not the MCP server's working
+folder, and the answer gives each file's full path.
 
 Commands such as `store backup|restore`, `server start|stop|restart`, model downloads,
 `schedule run`, `doctor reports create` and `account devices end` have their own permission keys, set to `ask` by default. They are offered to the

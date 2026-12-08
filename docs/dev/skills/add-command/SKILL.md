@@ -73,9 +73,14 @@ pnpm lint && pnpm typecheck && pnpm test:coverage && pnpm test:matrix && pnpm do
 
 ## 4. Agents
 
-**The MCP tool comes in the same pull request** (cli-core `src/mcp/tools/<resource>.ts`). A write
-tool carries `permission` and goes through the same guard. If an agent should know the command, add
-a line to [`skills/tg-cli/SKILL.md`](../../../../skills/tg-cli/SKILL.md), which `tg skill show` prints.
+**The command is the MCP tool: write no tool by hand.** cli-core's `toolsFromCommands` offers every
+command through `tg_tools_search`, `tg_read` and `tg_write`, with the same parsing, permissions and
+guard as the terminal. Only picture tools (`messages photo`, `attachments show`, `stats charts`) are
+hand-written in cli-core. What you mark decides what an agent gets: the command's `effects` choose the
+read or write tool, `mcp: false` keeps an owner's command off MCP (the call then answers that the
+owner runs it), and an owner-only option (`ownerOnlyOption`) is left out of the tool's input. If an
+agent should know the command, add a line to [`skills/tg-cli/SKILL.md`](../../../../skills/tg-cli/SKILL.md),
+which `tg skill show` prints.
 
 ## 5. Docs
 

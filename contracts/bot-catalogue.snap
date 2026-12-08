@@ -139,7 +139,7 @@
               "type": "string",
               "minLength": 1,
               "pattern": "^(?!-$)[\\s\\S]+$",
-              "description": "field:value terms; this list filters by none yet; field:value terms; this list filters by none yet, so any term is refused"
+              "description": "field:value terms; this list filters by none yet, so any term is refused"
             },
             "minItems": 0
           },
@@ -147,7 +147,7 @@
             "type": "string",
             "minLength": 1,
             "pattern": "^(?!-$)[\\s\\S]+$",
-            "description": "field:value terms; this list filters by none yet; field:value terms; this list filters by none yet, so any term is refused"
+            "description": "field:value terms; this list filters by none yet, so any term is refused"
           }
         ]
       },
@@ -661,7 +661,7 @@
         "type": "string",
         "minLength": 1,
         "pattern": "^(?!-$)[\\s\\S]+$",
-        "description": "pause between pages, to stay under the messenger's limits"
+        "description": "pause between pages, to stay under the messenger's limits; default: 1s"
       },
       "since_time": {
         "type": "string",
@@ -869,7 +869,7 @@
               "type": "string",
               "minLength": 1,
               "pattern": "^(?!-$)[\\s\\S]+$",
-              "description": "field:value terms; this list filters by none yet; field:value terms; this list filters by none yet, so any term is refused"
+              "description": "field:value terms; this list filters by none yet, so any term is refused"
             },
             "minItems": 0
           },
@@ -877,7 +877,7 @@
             "type": "string",
             "minLength": 1,
             "pattern": "^(?!-$)[\\s\\S]+$",
-            "description": "field:value terms; this list filters by none yet; field:value terms; this list filters by none yet, so any term is refused"
+            "description": "field:value terms; this list filters by none yet, so any term is refused"
           }
         ]
       },
@@ -935,7 +935,7 @@
               "type": "string",
               "minLength": 1,
               "pattern": "^(?!-$)[\\s\\S]+$",
-              "description": "field:value terms; this list filters by none yet; field:value terms; this list filters by none yet, so any term is refused"
+              "description": "field:value terms; this list filters by none yet, so any term is refused"
             },
             "minItems": 0
           },
@@ -943,7 +943,7 @@
             "type": "string",
             "minLength": 1,
             "pattern": "^(?!-$)[\\s\\S]+$",
-            "description": "field:value terms; this list filters by none yet; field:value terms; this list filters by none yet, so any term is refused"
+            "description": "field:value terms; this list filters by none yet, so any term is refused"
           }
         ]
       },
