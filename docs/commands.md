@@ -2576,7 +2576,7 @@ tg models download <model> [options]
 
 **Next usually:** `tg models set <model>`, `tg images models download <model>`
 
-**Example:** `tg personal models download embeddinggemma`, `tg personal models download mmarco`
+**Example:** `tg personal models download embeddinggemma-gpu`, `tg personal models download mmarco`
 
 ### `tg models set`
 
@@ -3684,7 +3684,7 @@ tg conversations related <chat> <message> [options]
 | Option | What it does |
 |---|---|
 | `--limit <n>` | how many. |
-| `--model <model>` | local: a model id from `models list` (default: embeddinggemma); remote: the provider's model. |
+| `--model <model>` | local: a model id from `models list` (default: embeddinggemma-gpu); remote: the provider's model. |
 | `--embedding-provider <provider>` | embedding provider: local or openai; flags override profile settings. |
 | `--base-url <url>` | a server with OpenAI's /v1/embeddings: Gemini, Jina, or Ollama and LM Studio on this machine. |
 | `--dims <n>` | remote: the vector size — needed with --base-url; shortens an OpenAI model's. |
@@ -3704,7 +3704,7 @@ tg conversations status [options]
 | Option | What it does |
 |---|---|
 | `--chat <chat>` | only this chat: a chat: its title or part of it, its id, @username, or `me` for Saved Messages. |
-| `--model <model>` | local: a model id from `models list` (default: embeddinggemma); remote: the provider's model. |
+| `--model <model>` | local: a model id from `models list` (default: embeddinggemma-gpu); remote: the provider's model. |
 | `--embedding-provider <provider>` | embedding provider: local or openai; flags override profile settings. |
 | `--base-url <url>` | a server with OpenAI's /v1/embeddings: Gemini, Jina, or Ollama and LM Studio on this machine. |
 | `--dims <n>` | remote: the vector size — needed with --base-url; shortens an OpenAI model's. |
@@ -3833,7 +3833,7 @@ tg conversations embeddings status [options]
 | Option | What it does |
 |---|---|
 | `--chat <chat>` | a chat: its title or part of it, its id, @username, or `me` for Saved Messages. |
-| `--model <model>` | local: a model id from `models list` (default: embeddinggemma); remote: the provider's model. |
+| `--model <model>` | local: a model id from `models list` (default: embeddinggemma-gpu); remote: the provider's model. |
 | `--embedding-provider <provider>` | embedding provider: local or openai; flags override profile settings. |
 | `--base-url <url>` | a server with OpenAI's /v1/embeddings: Gemini, Jina, or Ollama and LM Studio on this machine. |
 | `--dims <n>` | remote: the vector size — needed with --base-url; shortens an OpenAI model's. |
@@ -3855,7 +3855,7 @@ tg conversations embeddings clear [options]
 | Option | What it does |
 |---|---|
 | `--chat <chat>` | a chat: its title or part of it, its id, @username, or `me` for Saved Messages. |
-| `--model <model>` | local: a model id from `models list` (default: embeddinggemma); remote: the provider's model. |
+| `--model <model>` | local: a model id from `models list` (default: embeddinggemma-gpu); remote: the provider's model. |
 | `--embedding-provider <provider>` | embedding provider: local or openai; flags override profile settings. |
 | `--base-url <url>` | a server with OpenAI's /v1/embeddings: Gemini, Jina, or Ollama and LM Studio on this machine. |
 | `--dims <n>` | remote: the vector size — needed with --base-url; shortens an OpenAI model's. |
@@ -3936,7 +3936,7 @@ tg conversations embed [options]
 | Option | What it does |
 |---|---|
 | `--chat <chat>` | a chat: its title or part of it, its id, @username, or `me` for Saved Messages. |
-| `--model <model>` | local: a model id from `models list` (default: embeddinggemma); remote: the provider's model. |
+| `--model <model>` | local: a model id from `models list` (default: embeddinggemma-gpu); remote: the provider's model. |
 | `--embedding-provider <provider>` | embedding provider: local or openai; flags override profile settings. |
 | `--base-url <url>` | a server with OpenAI's /v1/embeddings: Gemini, Jina, or Ollama and LM Studio on this machine. |
 | `--dims <n>` | remote: the vector size — needed with --base-url; shortens an OpenAI model's. |
@@ -5686,7 +5686,7 @@ tg search conversations <query> [options]
 
 | Option | What it does |
 |---|---|
-| `--model <model>` | local: a model id from `models list` (default: embeddinggemma); remote: the provider's model. |
+| `--model <model>` | local: a model id from `models list` (default: embeddinggemma-gpu); remote: the provider's model. |
 | `--embedding-provider <provider>` | embedding provider: local or openai; flags override profile settings. |
 | `--base-url <url>` | a server with OpenAI's /v1/embeddings: Gemini, Jina, or Ollama and LM Studio on this machine. |
 | `--dims <n>` | remote: the vector size — needed with --base-url; shortens an OpenAI model's. |
