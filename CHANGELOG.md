@@ -3,6 +3,26 @@
 Notable changes to `@wirecat/tg-cli`. One section per version, newest first; versions follow
 [semantic versioning](https://semver.org), so before `1.0.0` the command interface may still change.
 
+## 0.144.8 — 08.12.2026
+
+### Added
+
+- **Round videos have their own kind, `video_note`.** A sync and a Telegram Desktop export save them so, not as
+  `video`, and with cli-core's matching change `messages transcribe` and `--transcribe` hear what was said in them.
+  Round videos synced before keep `video` until the chat is synced again.
+- **Write switches.** `tg config set writes off` stops tg's writes, `tg config set writes.all off` stops every
+  WireCat tool's. Both cap every profile, for the owner, scripts and agents alike. Turning one on works only at a
+  terminal or from WireCat Desktop. `config show` lists both under `store_settings`. From cli-core 3.17.
+
+### Fixed
+
+- **Mentions are linked again on Node 22.16.** Saving a chat's messages failed with "column index out of range" on
+  Node 22.16, so mentions were not linked to people. From cli-core 3.17.3.
+- **No console windows flash on Windows.** tg's own link opener and every process cli-core starts now run hidden,
+  and scheduled tasks start through a hidden launcher (cli-core 3.16.5). The browser still opens.
+- **A refused write names its fix.** The refusal holds the line the owner runs, with the real profile, and says an
+  agent shows it and does not run it. From cli-core 3.17.
+
 ## 0.144.7 — 05.12.2026
 
 ### Fixed
