@@ -1,7 +1,7 @@
 ### Changed — may break callers
 
 - **`readonly` now stops only a change on Telegram, and `tg_read` runs what changes only this computer** (cli-core
-  3.18.0). `messages download`, `attachments download|extract|update`, `messages transcribe`, exports, tags, tasks,
+  3.18.0, which this release adopts). `messages download`, `attachments download|extract|update`, `messages transcribe`, exports, tags, tasks,
   saved searches, contact notes and conversation links run under a `readonly` profile, and over MCP through
   `tg_read`. An agent client that offers only `tg_read` can now download attachments. `tg_write` refuses these
   commands and names `tg_read`. Sends, edits, deletes, reactions and other changes on Telegram stay refused, and so do

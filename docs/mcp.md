@@ -144,7 +144,8 @@ A bot has its own server, `tg <name> bot mcp serve`; see [the bot for an agent](
 
 The profile's `permissions` decide the access
 ([what a profile may do](configuration-reference.md#what-a-profile-may-do)). `deny` blocks a command,
-`readonly` allows reads only, and `ask` or `allow` allow the write the agent asked for. The server
+`readonly` allows reads and changes that stay on this computer but refuses a change on Telegram, and `ask` or `allow`
+allow the write the agent asked for. The server
 shows no confirmation forms: set up approval in your agent app. In the terminal, a command at `ask`
 still needs your confirmation. With JSON or `--no-input` there is no question, so the write is
 refused unless you add `--yes`.
