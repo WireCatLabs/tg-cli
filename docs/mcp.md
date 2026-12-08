@@ -167,14 +167,19 @@ everyone, and channels and supergroups that do not allow deleting for yourself a
 | Tool | What it does |
 |---|---|
 | `tg_tools_search` | Find a command, its arguments and its effects |
-| `tg_read` | Run a read command that search offered |
-| `tg_write` | Run a write command that search offered |
+| `tg_read` | Run a command that changes nothing on Telegram: reads, and what changes only this computer |
+| `tg_write` | Run a command that changes something on Telegram |
 
 Both run tools take `{command, arguments}`. Use the command path that search returned:
 
 ```json
 {"command":"stats chats show","arguments":{"chat":"123"}}
 ```
+
+What changes only this computer runs through `tg_read`: `messages download`, `attachments download`, exports,
+`messages transcribe`, tags, tasks, saved searches, contact notes and the conversation index. So it works where the
+profile is `readonly` and the client offers only `tg_read`. `tg_write` refuses these commands and names `tg_read`.
+Commands that delete or replace your local data (`store reset|clear|import|restore`) stay on `tg_write`.
 
 `status` reads the profile's state through `tg_read`. Search shows only what the profile's
 permissions and Telegram allow. Bot servers use `tg_bot_tools_search`, `tg_bot_read` and
@@ -226,7 +231,7 @@ explicit [permission](permissions.md#raw-bot-api-calls).
 
 ### Commands that change what a later run may do
 
-`config set|unset`, `recipients add|remove|clear`, `chats rules set|unset`, the `replies` rules and consents,
+`config set|unset`, `recipients add|remove|clear`, `chats rules set|unset` (through `tg_read`, and allowed under `readonly`), the `replies` rules and consents,
 `schedule command|agent|remove`, `server install|uninstall`, `skill install`,
 `attachments jobs install|start|stop|uninstall`, `models keys set|remove`, `flood clear`, `upgrade` (`upgrade --check`
 only looks and is not gated), and on the bot `recipients add|remove|clear` and `chats rules set|unset` remain
@@ -281,15 +286,16 @@ are not available here.
 The `link-conversations` prompt lets the agent link replies into conversations. The agent first
 reports the size of the work with `tg_read` (`command: "conversations batches status"`) and waits for
 your consent. Then it reads batches with `tg_read` (`command: "conversations batches show"`), saves
-its answers with `tg_write` (`command: "conversations links add"`) and rebuilds with `tg_write`
-(`command: "conversations links rebuild"`). `tg_write` (`command: "conversations links clear"`) removes the
+its answers with `tg_read` (`command: "conversations links add"`) and rebuilds with `tg_read`
+(`command: "conversations links rebuild"`). `tg_read` (`command: "conversations links clear"`) removes the
 agent's answers; rebuild after it too. Saving needs the `conversations.links` permission. If you set
 up an external service for search vectors, MCP search sends the query text to that service too.
 
 ## Files and saved messages
 
 `tg_read` (`command: "attachments list"`) shows saved file paths and whether their text was
-extracted. `tg_write` (`command: "attachments update"`) saves text the agent read from a file.
+extracted. `tg_read` (`command: "attachments update"`) saves text the agent read from a file.
+`tg_read` (`command: "messages download"`) saves a message's files into a folder, under a `readonly` profile too.
 Text extraction is governed by the profile’s attachment permissions. `tg_read` with `command: "messages context"` and
 `arguments: { offline: true }` reads only the local copy.
 

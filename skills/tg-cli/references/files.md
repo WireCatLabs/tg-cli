@@ -42,7 +42,7 @@ tg personal attachments update "Book club" 204 --text-file ./scan.txt
 `--download` requires `--output-dir`; without them extraction reads retained files. `list` exposes retained paths and text status, not text contents.
 
 Extract files with `attachments extract --chat <chat> --from-dir ./files`, or add `--extract`
-to `messages download`. For MCP discover `attachments extract`, then use `tg_write`; bounded
+to `messages download`. For MCP discover `attachments extract`, then use `tg_read`; bounded
 extraction returns a continuation `cursor` and metadata without file text. After an explicitly
 authorized fetch, `--catch-up` prepares local search within `--catch-up-chunks`,
 `--catch-up-messages` and `--catch-up-time`; `--no-catch-up` overrides profile `search_catch_up`.

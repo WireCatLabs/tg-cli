@@ -273,7 +273,7 @@ allow it: `tg personal recipients add <chat>`. An agent should stop here and ask
 ### "profile … does not let … write" or "profile … denies …"
 
 Exit code `5`, before anything is sent to Telegram. The profile's `permissions` refused it: `deny`
-stops reading too, `readonly` stops a change. The error says which key, where it was set, and the
+stops reading too, `readonly` stops a change on Telegram. The error says which key, where it was set, and the
 command that allows it ([what a profile may do](configuration-reference.md#what-a-profile-may-do)). An agent should
 stop and ask you, not change the setting.
 

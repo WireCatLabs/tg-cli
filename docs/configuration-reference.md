@@ -151,7 +151,7 @@ secret. `tg doctor` names the file or its folder when other users can read it ([
 | Level | What happens |
 |---|---|
 | `deny` | nothing, not even reading: refused with exit code `5` before connecting |
-| `readonly` | reading works; a change is refused with exit code `5` |
+| `readonly` | reading works, and so does a change that stays on this computer (a download, an export, a tag, a task); a change on Telegram is refused with exit code `5` |
 | `ask` | a y/N question in the terminal, no by default ([below](#a-question-before-a-change)) |
 | `allow` | it goes ahead and never asks |
 
@@ -222,7 +222,7 @@ refused with exit code `7`, `confirmation_required`, and the error names the fla
 
 ### Over MCP
 
-MCP has no server confirmation forms. `deny` and `readonly` block writes; `ask` and `allow` permit
+MCP has no server confirmation forms. `deny` blocks the action and `readonly` blocks a change on Telegram; `ask` and `allow` permit
 the requested write. Repeat `--permission key=level` to tighten permissions for one server
 process; it never loosens them ([browser setup](remote.md)). CLI confirmation at `ask` still applies.
 

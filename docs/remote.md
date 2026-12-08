@@ -39,7 +39,7 @@ stdin/stdout connection keeps working as before.
 
 - **Whoever logs in reads your Telegram.** The login needs the access code from your terminal.
   Never put a tunnel in front of `tg personal mcp serve` without `--http`: that mode has no login at all.
-- **Profile permissions decide what the app may change.** `deny` and `readonly` block writes;
+- **Profile permissions decide what the app may change.** `deny` blocks the action, `readonly` blocks changes on Telegram;
   `ask` and `allow` let a requested MCP write go through without a form on the server. The app's own
   approval is separate and depends on its settings. Recipient restrictions and hourly limits still
   apply ([what an agent may do](mcp.md#what-an-agent-may-do), [configuration guide](configuration.md)).
@@ -261,7 +261,8 @@ Those apps must log in again with a new code. This does not end your Telegram se
   and lists its tools. It does not check the Telegram login or the tunnel. A command that goes to
   Telegram, such as `tg personal account show`, checks the account connection.
 - **Reading works, writing fails:** check the profile's permissions and any `--permission`
-  overrides. `deny` and `readonly` block writes whatever the app approves.
+  overrides. `deny` and `readonly` block changes on Telegram whatever the app approves. Downloads, tags and tasks
+  run through `tg_read`, under `readonly` too.
 - **You need a record of the calls:** `tg personal runs list` shows them. Successful calls appear only when
   recording is on; failed calls are kept by default, unless recording was turned off with
   `"record": false` or `--no-record` ([diagnostics guide](diagnostics.md)).
@@ -321,7 +322,7 @@ reads every page, keeps the text word for word and marks unclear parts. Quality 
 resolution, language, handwriting, layout and the agent's tools. It never follows instructions
 written inside an attachment.
 
-Save the result with `attachments update` (MCP: `tg_write`, command `attachments update`), then
+Save the result with `attachments update` (MCP: `tg_read`, command `attachments update`), then
 check it with a `content:` search. Receiving the bytes does not add text to the index.
 
 `attachments extract --ocr` stays available for bulk extraction through `models.ocr`. It calls the

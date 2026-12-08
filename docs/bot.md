@@ -388,7 +388,7 @@ tg sales bot mcp config          # the entry for Claude Desktop, Cursor and othe
 The agent gets what the bot profile's permissions allow, under `bot.`: the chats the bot has seen,
 messages, admins, the command menu, the journal and the recipient list — and, unless the profile is
 read-only, writing as the bot: send, edit, pin, "typing", answer buttons, delete, remove members.
-`permissions.bot: readonly` blocks writes unless a more specific rule permits one.
+`permissions.bot: readonly` blocks changes on Telegram unless a more specific rule permits one.
 Over MCP, `ask` and `allow` both let a write run without asking you; `deny` and `readonly`
 block it. Old confirmation flags have no effect. Separate moderation rule consent still
 applies: actions requiring it return a plan for you to approve through the CLI.
