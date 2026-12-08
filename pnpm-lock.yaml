@@ -32,6 +32,9 @@ importers:
       '@mtcute/wasm':
         specifier: 0.32.6
         version: 0.32.6
+      '@streamparser/json':
+        specifier: 0.0.26
+        version: 0.0.26
       '@wirecat/cli-base':
         specifier: 3.3.1
         version: 3.3.1(commander@15.0.0)(esbuild@0.28.2)(rolldown@1.2.15)(typescript@7.0.2)(vitest@5.0.5)
@@ -996,6 +999,9 @@ packages:
   '@sindresorhus/merge-streams@4.0.0':
     resolution: {integrity: sha512-tlqY9xq5ukxTUZBmoOp+m61cqwQD5pHJtFY3Mn8CA8ps6yghLH/Hw8UPdqg4OLmFW3IFlcXnQNmo/dh8HzXYIQ==}
     engines: {node: '>=18'}
+
+  '@streamparser/json@0.0.26':
+    resolution: {integrity: sha512-46597LNFI+MFdUnzX2QJWwmdTRdq0XVD+vVNJTtGVzIrnCuhG9pFo1OAzbNBqci8UJgk/X5KJZ6LcV+y7PTuDQ==}
 
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
@@ -3076,6 +3082,8 @@ snapshots:
     optional: true
 
   '@sindresorhus/merge-streams@4.0.0': {}
+
+  '@streamparser/json@0.0.26': {}
 
   '@types/chai@5.2.3':
     dependencies:

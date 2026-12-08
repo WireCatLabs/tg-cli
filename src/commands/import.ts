@@ -13,10 +13,9 @@ import {
   snakeKeys,
 } from "@wirecat/cli-core"
 import { Command } from "commander"
-import type { DesktopExport, ImportedChat } from "../telegram/desktop-export.js"
+import type { ExportBatch, ImportedChat } from "../telegram/desktop-export.js"
 import { TELEGRAM } from "./context.js"
 
-const BATCH = 1000
 const PERMISSION = "store.import"
 
 interface Counts {
@@ -60,15 +59,14 @@ const knownNames = (store: MessageStore, provider: AccountKey["provider"]) => {
 
 /**
  * Only what the store does not hold yet: a message or chat a sync saved carries more than the export (reactions,
- * views, links, topics), and writing the export's copy over it would lose that.
+ * views, links, topics), and writing the export's copy over it would lose that. Answers whether the store knew it.
  */
-const importChat = async (
+const openChat = async (
   store: MessageStore,
   account: AccountKey,
   chat: ImportedChat,
   counts: Counts,
   write: boolean,
-  named: (message: Message) => Promise<Message>,
 ) => {
   const known = (await store.chats.chatKind(account, chat.id)) !== undefined
   if (known) counts.chats.known++
@@ -76,34 +74,38 @@ const importChat = async (
     counts.chats.new++
     if (chat.left) counts.chats.left++
   }
-  const fresh = []
-  for (const message of chat.messages) {
-    if (known && (await store.messages.message(account, message.id, { chatId: chat.id }))) counts.messages.unchanged++
-    else fresh.push(message)
-  }
-  counts.messages.new += fresh.length
-  if (!write) return
-  if (!known) {
-    const newest = chat.messages.reduce<string | null>(
-      (at, one) => (at && at > one.timestamp ? at : one.timestamp),
-      null,
-    )
+  if (write && !known)
     await store.chats.saveChats(account, [
       {
         id: chat.id,
         title: chat.title,
         kind: chat.kind,
-        lastMessageAt: newest,
+        lastMessageAt: chat.lastMessageAt,
         // A chat the account still had stays as a sync would make it; a later full chat list marks it if it is gone.
         ...(chat.left ? { membershipState: "left" as const } : {}),
         ...(chat.searchable === false ? { searchable: false as const } : {}),
       },
     ])
+  return known
+}
+
+const importBatch = async (
+  store: MessageStore,
+  account: AccountKey,
+  { chat, messages }: ExportBatch,
+  known: boolean,
+  counts: Counts,
+  write: boolean,
+  named: (message: Message) => Promise<Message>,
+) => {
+  const fresh = []
+  for (const message of messages) {
+    if (known && (await store.messages.message(account, message.id, { chatId: chat.id }))) counts.messages.unchanged++
+    else fresh.push(message)
   }
-  for (let at = 0; at < fresh.length; at += BATCH) {
-    const batch = await Promise.all(fresh.slice(at, at + BATCH).map(named))
-    await store.messages.saveMessages(account, chat.id, batch, { via: "import" })
-  }
+  counts.messages.new += fresh.length
+  if (write && fresh.length > 0)
+    await store.messages.saveMessages(account, chat.id, await Promise.all(fresh.map(named)), { via: "import" })
 }
 
 /** `import` — a Telegram Desktop JSON export into this profile's own history, as a sync would have saved it. */
@@ -131,11 +133,19 @@ export const importCommand = (): Command =>
         async (store, account) => {
           if (!dryRun) refuseUnpermitted(context, yes)
           const { readDesktopExport } = await import("../telegram/desktop-export.js")
-          const parsed: DesktopExport = readDesktopExport(path, account.account)
+          const exported = await readDesktopExport(path, account.account, (line) => context.renderer.note(line))
           const counts: Counts = { chats: { new: 0, known: 0, left: 0 }, messages: { new: 0, unchanged: 0 } }
           const named = knownNames(store, account.provider)
-          for (const chat of parsed.chats) await importChat(store, account, chat, counts, !dryRun, named)
-          return { profile: context.profile, account: account.account, dryRun, ...counts, skipped: parsed.skipped }
+          let chat: ImportedChat | undefined
+          let known = false
+          for await (const batch of exported.batches) {
+            if (batch.chat !== chat) {
+              chat = batch.chat
+              known = await openChat(store, account, chat, counts, !dryRun)
+            }
+            await importBatch(store, account, batch, known, counts, !dryRun, named)
+          }
+          return { profile: context.profile, account: account.account, dryRun, ...counts, skipped: exported.skipped }
         },
         dryRun ? { readOnly: true } : {},
       )
