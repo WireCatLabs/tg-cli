@@ -27,14 +27,14 @@ const tg = (...args: string[]) =>
     encoding: "utf8",
     env: {
       ...process.env,
-      TG_CONFIG_DIR: join(isolated, "config"),
-      TG_STATE_DIR: join(isolated, "state"),
-      TG_CACHE_DIR: join(isolated, "cache"),
+      WCTG_CONFIG_DIR: join(isolated, "config"),
+      WCTG_STATE_DIR: join(isolated, "state"),
+      WCTG_CACHE_DIR: join(isolated, "cache"),
       MESSAGING_STORE: join(isolated, "messages.db"),
-      TG_NO_UPDATE_CHECK: "1",
-      TG_API_ID: "",
-      TG_API_HASH: "",
-      TG_PROFILE: "",
+      WCTG_NO_UPDATE_CHECK: "1",
+      WCTG_API_ID: "",
+      WCTG_API_HASH: "",
+      WCTG_PROFILE: "",
     },
   })
 
@@ -45,7 +45,7 @@ check("--version says nothing on stderr", version.stderr === "")
 // The loader answers --version alone; with the argv log on, the bundle answers it as before. Both must agree.
 const recorded = spawnSync(process.execPath, ["dist/bin/tg.js", "--version"], {
   encoding: "utf8",
-  env: { ...process.env, TG_TEST_ARGV_LOG: join(isolated, "argv.jsonl") },
+  env: { ...process.env, WCTG_TEST_ARGV_LOG: join(isolated, "argv.jsonl") },
 })
 check("the loader's --version is the bundle's", recorded.stdout === version.stdout)
 

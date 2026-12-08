@@ -24,10 +24,10 @@ const main = resolve(
   execFileSync("git", ["-C", root, "rev-parse", "--git-common-dir"], { encoding: "utf8" }).trim(),
   "..",
 )
-process.env.TG_CONFIG_DIR = join(main, ".tg/config")
-process.env.TG_STATE_DIR = join(main, ".tg/state")
-process.env.TG_CACHE_DIR = join(root, ".tg/cache")
-process.env.TG_PROFILE = PROFILE
+process.env.WCTG_CONFIG_DIR = join(main, ".tg/config")
+process.env.WCTG_STATE_DIR = join(main, ".tg/state")
+process.env.WCTG_CACHE_DIR = join(root, ".tg/cache")
+process.env.WCTG_PROFILE = PROFILE
 
 const { TelegramClient } = await import("../dist/telegram/mtcute.js")
 const { TelegramAdapter } = await import("../dist/telegram/adapter.js")

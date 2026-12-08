@@ -11,9 +11,9 @@
 import { join, resolve } from "node:path"
 
 const root = resolve(import.meta.dirname, "..")
-process.env.TG_CONFIG_DIR ??= join(root, ".tg/config")
-process.env.TG_STATE_DIR ??= join(root, ".tg/state")
-process.env.TG_CACHE_DIR ??= join(root, ".tg/cache")
+process.env.WCTG_CONFIG_DIR ??= join(root, ".tg/config")
+process.env.WCTG_STATE_DIR ??= join(root, ".tg/state")
+process.env.WCTG_CACHE_DIR ??= join(root, ".tg/cache")
 
 const { TelegramAdapter } = await import("../dist/telegram/adapter.js")
 const { apiCredentials } = await import("../dist/telegram/credentials.js")

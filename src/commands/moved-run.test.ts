@@ -42,8 +42,8 @@ const ownersSession = () => {
 
 const moved = (...kinds: ("CONFIG" | "STATE")[]) => {
   const root = mkdtempSync(join(tmpdir(), "tg-moved-"))
-  const env: NodeJS.ProcessEnv = { ...process.env, TG_API_ID: "1", TG_API_HASH: "h" }
-  for (const kind of kinds) env[`TG_${kind}_DIR`] = join(root, kind.toLowerCase())
+  const env: NodeJS.ProcessEnv = { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h" }
+  for (const kind of kinds) env[`WCTG_${kind}_DIR`] = join(root, kind.toLowerCase())
   return env
 }
 

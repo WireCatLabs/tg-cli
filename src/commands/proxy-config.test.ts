@@ -107,26 +107,26 @@ describe("config set proxy", () => {
     expect((await tg(["config", "set", "--bot", "proxy", "socks5://h:1080"])).code).toBe(2)
   })
 
-  it("lets TG_PROXY win over the file, and doctor names it without its password", async () => {
+  it("lets WCTG_PROXY win over the file, and doctor names it without its password", async () => {
     const doctor = await tg(["doctor", "--json"], {
-      env: { ...process.env, TG_API_ID: "1", TG_API_HASH: "h", TG_PROXY: "http://u:hunter2@env.example:3128" },
+      env: { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h", WCTG_PROXY: "http://u:hunter2@env.example:3128" },
     })
 
     expect(json(doctor.stdout).item.telegram.proxy).toMatchObject({
       url: "http://u@env.example:3128",
-      from: "TG_PROXY",
+      from: "WCTG_PROXY",
     })
     expect(doctor.stdout.join("\n")).not.toContain("hunter2")
   })
 
   it("never repeats a password someone wrote into the file by hand", async () => {
-    const dir = mkdtempSync(join(process.env.TG_TEST_SANDBOX ?? "", "hand-"))
+    const dir = mkdtempSync(join(process.env.WCTG_TEST_SANDBOX ?? "", "hand-"))
     mkdirSync(join(dir, "config"))
     writeFileSync(
       join(dir, "config", "config.json"),
       JSON.stringify({ profiles: { default: { proxy: "socks5://u:hunter2@h:1080" } } }),
     )
-    const env = { ...process.env, TG_API_ID: "1", TG_API_HASH: "h", TG_CONFIG_DIR: join(dir, "config") }
+    const env = { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h", WCTG_CONFIG_DIR: join(dir, "config") }
 
     for (const argv of [
       ["doctor", "--json"],

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, vi } from "vitest"
 
 /**
  * The setup file gives each test file one home, so its tests share profiles, config, recorded runs and the store.
- * The XDG folders and not `TG_*_DIR`: those mark the paths as overridden, which the CLI treats as an isolated install.
+ * The XDG folders and not `WCTG_*_DIR`: those mark the paths as overridden, which the CLI treats as an isolated install.
  * On Windows cli-base ignores XDG and reads USERPROFILE, APPDATA and LOCALAPPDATA, so those move too.
  */
 export const freshHome = () => {

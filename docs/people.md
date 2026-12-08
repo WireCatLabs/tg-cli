@@ -211,7 +211,7 @@ list means little.
 `--offline`. A list that does not answer shows `unknown`, and the rest of the check still runs.
 
 A key for CAS is optional for now. When you have one from Combot, keep it in your system keyring as
-the account `registries:cas` of the `tg-cli` service, or in `TG_CAS_API_KEY`. `tg` sends it only in a
+the account `registries:cas` of the `tg-cli` service, or in `WCTG_CAS_API_KEY`. `tg` sends it only in a
 request header, never in the address, and never prints it.
 
 ## The members of a group: `chats members check --deep`

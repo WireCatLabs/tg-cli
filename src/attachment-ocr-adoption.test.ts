@@ -57,9 +57,9 @@ const invoke = async (...args: string[]) => {
   const streams = captureStreams()
   const env = {
     ...process.env,
-    TG_MODELS_OCR_PROVIDER: "openai",
-    TG_MODELS_OCR_MODEL: "vision-fixture",
-    TG_MODELS_OCR_BASE_URL: "https://example.test/v1",
+    WCTG_MODELS_OCR_PROVIDER: "openai",
+    WCTG_MODELS_OCR_MODEL: "vision-fixture",
+    WCTG_MODELS_OCR_BASE_URL: "https://example.test/v1",
   }
   const code = await run([profile, ...args, "--json", "--no-record"], {
     streams,

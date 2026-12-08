@@ -85,7 +85,7 @@ const telegramOf = (command: Command, base: BaseContext) => {
       const loggedIn = existsSync(sessionPath)
       // serve's unit and a timer can start before the login unlocks the keyring: the unit restarts on this code,
       // not on 4, and `schedule exec` tries the run again on its reason.
-      const background = command.name() === "serve" || base.env.TG_SCHEDULED !== undefined
+      const background = command.name() === "serve" || base.env.WCTG_SCHEDULED !== undefined
       const temporary = loggedIn && background
       // Logging in again would register another device, and the same environment would lose it again.
       throw new CliError(
@@ -205,7 +205,7 @@ export const forCommand = (command: Command): CommandContext => {
 const appCredentialsState = (read: () => ApiCredentials | undefined, env: NodeJS.ProcessEnv): string => {
   try {
     if (!read()) return "missing"
-    return env.TG_API_ID ? "from TG_API_ID and TG_API_HASH" : "stored"
+    return env.WCTG_API_ID ? "from WCTG_API_ID and WCTG_API_HASH" : "stored"
   } catch {
     return "unreadable"
   }

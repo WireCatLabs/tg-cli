@@ -23,7 +23,7 @@ const invoke = async (args: string[], level: "allow" | "deny" = "allow") => {
     streams,
     tty: false,
     keyring: memoryKeyring(),
-    env: { ...process.env, TG_API_ID: "1", TG_API_HASH: "h" },
+    env: { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h" },
     adapter: () => scripted({ saveDraft, send, close }),
   })
   return { code, saveDraft, send, close, out: streams.stdout.join(""), err: streams.stderr.join("") }

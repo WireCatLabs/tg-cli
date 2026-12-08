@@ -4,11 +4,11 @@ $testRoot = Join-Path $env:RUNNER_TEMP 'tg ready install'
 $prefix = Join-Path $testRoot 'npm prefix'
 $secondPrefix = Join-Path $testRoot 'npm ignored scripts'
 $env:CI = 'true'
-$env:TG_CONFIG_DIR = Join-Path $testRoot 'config'
-$env:TG_STATE_DIR = Join-Path $testRoot 'state'
-$env:TG_CACHE_DIR = Join-Path $testRoot 'cache'
+$env:WCTG_CONFIG_DIR = Join-Path $testRoot 'config'
+$env:WCTG_STATE_DIR = Join-Path $testRoot 'state'
+$env:WCTG_CACHE_DIR = Join-Path $testRoot 'cache'
 $env:MESSAGING_STORE = Join-Path $testRoot 'messages.db'
-$env:TG_NO_UPDATE_CHECK = '1'
+$env:WCTG_NO_UPDATE_CHECK = '1'
 $node = (Get-Command node | Select-Object -First 1).Source
 $powershell = (Get-Command powershell.exe | Select-Object -First 1).Source
 $nodeDirectory = Split-Path $node -Parent
@@ -62,13 +62,13 @@ if ($LASTEXITCODE -ne 0) { throw 'Current shell cannot run bare tg after install
 
 # Windows' built-in PowerShell 5.1 must also complete npm installation despite stderr warnings.
 Remove-Item Env:npm_config_ignore_scripts
-$env:TG_TEST_INSTALLER = $installer
-$env:TG_TEST_TARBALL = $Tarball
-$env:TG_TEST_PREFIX = Join-Path $testRoot 'npm Windows PowerShell 51'
+$env:WCTG_TEST_INSTALLER = $installer
+$env:WCTG_TEST_TARBALL = $Tarball
+$env:WCTG_TEST_PREFIX = Join-Path $testRoot 'npm Windows PowerShell 51'
 $agentDirectory = if ($env:HOME) { $env:HOME } else { $env:USERPROFILE }
 $claudeSkill = Join-Path $agentDirectory '.claude/skills/tg-cli/SKILL.md'
 $claudeTime = (Get-Item $claudeSkill).LastWriteTimeUtc
-$code = '& $env:TG_TEST_INSTALLER -Prefix $env:TG_TEST_PREFIX -PackageSpec $env:TG_TEST_TARBALL -Agent codex -Json'
+$code = '& $env:WCTG_TEST_INSTALLER -Prefix $env:WCTG_TEST_PREFIX -PackageSpec $env:WCTG_TEST_TARBALL -Agent codex -Json'
 $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))
 $native = & $powershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand $encoded
 if ($LASTEXITCODE -ne 0) { throw 'PowerShell 5.1 installation failed.' }

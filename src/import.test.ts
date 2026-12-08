@@ -162,10 +162,10 @@ const setUp = () => {
   const env = {
     ...process.env,
     MESSAGING_STORE: join(root, "messages.db"),
-    TG_CONFIG_DIR: join(root, "config"),
-    TG_STATE_DIR: join(root, "state"),
-    TG_API_ID: "1",
-    TG_API_HASH: "h",
+    WCTG_CONFIG_DIR: join(root, "config"),
+    WCTG_STATE_DIR: join(root, "state"),
+    WCTG_API_ID: "1",
+    WCTG_API_HASH: "h",
   }
   const synced = message("42", {
     reactions: { total: 3, counts: [{ reaction: "👍", count: 3 }], mine: null },

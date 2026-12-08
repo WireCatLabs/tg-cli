@@ -536,7 +536,7 @@ const open = async (
 ) => {
   const adapter = await TelegramAdapter.open({
     credentials: { id: 1, hash: "h" },
-    sessionPath: join(mkdtempSync(join(process.env.TG_TEST_SANDBOX ?? "", "adapter-")), "default.session"),
+    sessionPath: join(mkdtempSync(join(process.env.WCTG_TEST_SANDBOX ?? "", "adapter-")), "default.session"),
     ...options,
   })
   return { adapter, client: stand.client }
@@ -3465,7 +3465,7 @@ describe("flood waits", () => {
     const notes: string[] = []
     await TelegramAdapter.open({
       credentials: { id: 1, hash: "h" },
-      sessionPath: join(mkdtempSync(join(process.env.TG_TEST_SANDBOX ?? "", "adapter-")), "default.session"),
+      sessionPath: join(mkdtempSync(join(process.env.WCTG_TEST_SANDBOX ?? "", "adapter-")), "default.session"),
       note: (line) => notes.push(line),
     })
     const waiter = floodWaiterOf()

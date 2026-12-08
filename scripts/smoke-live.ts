@@ -2,8 +2,8 @@
  * Every write once against the real Telegram, in Saved Messages only, before a release is announced.
  * Run by hand, never by CI, and only with the owner's yes each time.
  *
- *   TG_PROFILE=<profile> pnpm smoke:live
- *   TG_PROFILE=<a Premium profile> pnpm smoke:live --only premium
+ *   WCTG_PROFILE=<profile> pnpm smoke:live
+ *   WCTG_PROFILE=<a Premium profile> pnpm smoke:live --only premium
  *
  * It drives `bin/tg`, the checkout's own build with its own profile in `.tg/` — never the installed
  * `tg`, whose store a branch build could migrate. Each command reuses the saved session; a
@@ -74,7 +74,7 @@ const premiumStep = async (label: string, run: () => unknown): Promise<void> => 
   }
   skipped += 1
   console.log(
-    `skip  ${label}: needs Telegram Premium — rerun with TG_PROFILE=<a Premium profile> pnpm smoke:live --only premium`,
+    `skip  ${label}: needs Telegram Premium — rerun with WCTG_PROFILE=<a Premium profile> pnpm smoke:live --only premium`,
   )
 }
 

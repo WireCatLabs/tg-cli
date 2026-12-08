@@ -31,7 +31,7 @@ jobs:
       test-shards: 2
       # Commands that need no login and reach no network.
       platform-run: |
-        export TG_NO_UPDATE_CHECK=1
+        export WCTG_NO_UPDATE_CHECK=1
         node dist/bin/tg.js doctor --json
         node dist/bin/tg.js default mcp config --json
         node dist/bin/tg.js commands --json

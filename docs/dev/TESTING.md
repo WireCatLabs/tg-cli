@@ -29,8 +29,8 @@ were learnt.
 ## No test touches the owner's account or files
 
 `src/testing/sandbox.ts`, a vitest `setupFiles` entry, points config, state, cache and the shared
-message store at a temporary directory, and clears `TG_API_ID`, `TG_API_HASH`, `TG_PROFILE`,
-`TG_PROFILE_LOCK` and `TG_TIMEOUT` for every test file. The moved directories also move the keyring
+message store at a temporary directory, and clears `WCTG_API_ID`, `WCTG_API_HASH`, `WCTG_PROFILE`,
+`WCTG_PROFILE_LOCK` and `WCTG_TIMEOUT` for every test file. The moved directories also move the keyring
 entry. **A new variable that can point at something real goes there.**
 
 ## Tests run in random order
@@ -50,8 +50,8 @@ test replaces mtcute's `TelegramClient` with a stand-in. A test that could open 
 
 ```sh
 node --experimental-strip-types scripts/seed-worktree.ts <main checkout> "$PWD"   # a worktree, once
-TG_PROFILE=<profile> pnpm smoke:live
-TG_PROFILE=<a Premium profile> pnpm smoke:live --only premium   # when the first run printed skip
+WCTG_PROFILE=<profile> pnpm smoke:live
+WCTG_PROFILE=<a Premium profile> pnpm smoke:live --only premium   # when the first run printed skip
 ```
 
 `scripts/smoke-live.ts` does every write once against the real Telegram, **in Saved Messages only**:
@@ -97,7 +97,7 @@ drove it through `run()`), ⛔ (not testable offline — the reason and where it
 ❌ (nothing). `pnpm test:matrix`, full validation and `pnpm release:check` fail on a ❌, on a ⛔ entry that names
 nothing any more, and on a stale page.
 
-It is **measured, not searched for**: under vitest (`TG_TEST_ARGV_LOG`, set by the sandbox) cli-core's `run()`
+It is **measured, not searched for**: under vitest (`WCTG_TEST_ARGV_LOG`, set by the sandbox) cli-core's `run()`
 appends each parsed command path and the option names given to `coverage/argv.jsonl` — names, never a value. It reads
 the variable from the environment a test hands `run()`, or from the process's when the test hands none; tg's own `run()`
 adds only `--version`, which ends before any command is parsed. A flag a test only

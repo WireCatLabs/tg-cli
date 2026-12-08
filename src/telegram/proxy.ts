@@ -4,11 +4,11 @@ import { APP, isolated, pathsFor } from "../paths.js"
 import { type ProxyServer, parseProxy, proxyLabel } from "../proxy.js"
 import type { Check } from "./feature.js"
 
-export const PROXY_ENV = "TG_PROXY"
+export const PROXY_ENV = "WCTG_PROXY"
 
 /**
  * A proxy's password or MTProxy secret in the OS keyring, one per profile and one for `--defaults`:
- * a profile locked with `TG_PROFILE_LOCK` must not be able to change another profile's password.
+ * a profile locked with `WCTG_PROFILE_LOCK` must not be able to change another profile's password.
  * `undefined` is the defaults; the two namespaces keep a profile named "defaults" apart from them.
  */
 export const proxySecrets = ({ env = process.env, keyring }: { env?: NodeJS.ProcessEnv; keyring?: KeyringStore }) => {
@@ -30,12 +30,12 @@ export const proxySecrets = ({ env = process.env, keyring }: { env?: NodeJS.Proc
 
 export interface ProxyInUse {
   proxy: ProxyServer
-  /** `TG_PROXY`, `config file` or `config defaults`. */
+  /** `WCTG_PROXY`, `config file` or `config defaults`. */
   from: string
 }
 
 /**
- * `TG_PROXY` over the profile's `proxy` setting. `ALL_PROXY` and `HTTPS_PROXY` are not read: they
+ * `WCTG_PROXY` over the profile's `proxy` setting. `ALL_PROXY` and `HTTPS_PROXY` are not read: they
  * are set for other tools, and a personal account sent through a work proxy nobody chose for it
  * would be a surprise found late.
  */

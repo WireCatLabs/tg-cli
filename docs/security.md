@@ -43,7 +43,7 @@ MCP, other people's text on your screen, how to report a vulnerability — is on
 | the session | `sessions/<profile>.session` in the state directory, `0600` in a `0700` folder | anyone who can read the file: it is as good as your password |
 | a bot history session | `bots/<profile>/mtproto-<bot-id>.session` in the state directory | anyone who can read it can use that bot authorization; protect it like the personal session |
 | the app id and hash | the OS keyring; `credentials.json` (`0600`) beside the settings where there is no keyring | only together with a session |
-| for CI | `TG_API_ID` and `TG_API_HASH` | the process that has them |
+| for CI | `WCTG_API_ID` and `WCTG_API_HASH` | the process that has them |
 | a proxy password or MTProxy secret | the OS keyring, or `credentials.json`, one per profile and one for `--defaults`; the settings keep the URL without it | anyone who can use the proxy with it |
 
 The session is Telegram's authorization key. Copying the file copies the login, with no password and
@@ -95,7 +95,7 @@ In Telegram, these count toward the hourly limit: a message, a forward, an edit,
 notifies, each deleted message, a new group, and each person added to one. A reaction, a vote, a
 quiet pin and marking a chat read do not. A forward is checked against the chat it goes to.
 
-`TG_PROFILE_LOCK` pins the profile where an agent cannot change its own environment. `--file`,
+`WCTG_PROFILE_LOCK` pins the profile where an agent cannot change its own environment. `--file`,
 `--photo` and `bot api` `@path` fields refuse known credential files and folders, `tg`'s own folders and the local store,
 including symlink targets. Ordinary hidden working folders are allowed; MCP cannot override
 these protected locations.
@@ -111,7 +111,7 @@ downloaded file's name also loses any leading dot.
 - **Telegram**, over MTProto for personal-account commands, including files and photos. Bot commands
   use the HTTPS Bot API; `bot messages sync` uses a separate MTProto bot session for history.
 - **npm**, once a day at a terminal, to see whether a newer `tg` exists, and on `tg upgrade`.
-  `update_check` or `TG_NO_UPDATE_CHECK=1` turns it off ([configuration](configuration.md)).
+  `update_check` or `WCTG_NO_UPDATE_CHECK=1` turns it off ([configuration](configuration.md)).
 - **my.telegram.org**, only during `tg personal setup` or `tg personal session start`: opened in your browser, or, with `--app auto`,
   driven by `tg`. An app `tg` creates there is titled `tg-cli`, with this project's GitHub page as its
   address.

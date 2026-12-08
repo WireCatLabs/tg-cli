@@ -117,7 +117,7 @@ The session file itself is safe under several processes: SQLite in WAL mode, mtc
 `login` in `src/telegram/login.ts`. Every user brings their own app registration (`api_id` and `api_hash`, NEED-3):
 `src/telegram/registration.ts` can register it on my.telegram.org without a browser, and
 `src/telegram/credentials.ts` keeps it in the OS keyring, or in `credentials.json` in the config folder where there is
-no keyring. `TG_API_ID` and `TG_API_HASH` outrank the keyring. A QR
+no keyring. `WCTG_API_ID` and `WCTG_API_HASH` outrank the keyring. A QR
 login with stored app keys and no two-step password asks nothing, so it runs without a terminal; anything that would
 ask is refused without one.
 
@@ -136,7 +136,7 @@ ask is refused without one.
 
 The test setup keeps every run off the real machine: cli-base's `@wirecat/cli-base/testing/setup` gives each test
 file a fresh `HOME` and `TMPDIR` (so the config, state, cache and store folders fall under it), a keyring that throws
-and no network; `src/testing/sandbox.ts` then clears the `TG_*` variables that could point at a real app, profile or
+and no network; `src/testing/sandbox.ts` then clears the `WCTG_*` variables that could point at a real app, profile or
 proxy.
 `TelegramAdapter` itself is tested below the port, against a fake `TelegramClient`
 ([adapter-fake-client](../../agent-os/standards/testing/adapter-fake-client.md)).
@@ -149,8 +149,8 @@ command in cli-core → `TelegramAdapter`, a feature file and its mapping in `ma
 
 ## 7. What is on disk
 
-Directories follow cli-base's `resolvePaths` (XDG on Linux and macOS); `TG_CONFIG_DIR`, `TG_STATE_DIR` and
-`TG_CACHE_DIR` move them, and `bin/tg` points them into `.tg/` of the checkout.
+Directories follow cli-base's `resolvePaths` (XDG on Linux and macOS); `WCTG_CONFIG_DIR`, `WCTG_STATE_DIR` and
+`WCTG_CACHE_DIR` move them, and `bin/tg` points them into `.tg/` of the checkout.
 
 | Path | What | Mode |
 |---|---|---|

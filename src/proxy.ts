@@ -101,7 +101,7 @@ export const proxyAddress = (proxy: ProxyServer): string => {
 export const proxyError = (proxy: ProxyServer, reason: string): CliError =>
   new CliError(
     "configuration_error",
-    `the proxy ${proxyLabel(proxy)} ${reason} — check it, or change it with \`tg config set proxy\` or TG_PROXY`,
+    `the proxy ${proxyLabel(proxy)} ${reason} — check it, or change it with \`tg config set proxy\` or WCTG_PROXY`,
     { proxy: proxyLabel(proxy), retryable: true },
   )
 

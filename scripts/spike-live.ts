@@ -51,7 +51,7 @@ const sent = call("messages", "send", "me", `tg-cli spike: live check ${new Date
 const sendId = (sent.value as { item?: { operation_id?: unknown } } | undefined)?.item?.operation_id
 results.push({ ...summary("messages send me", sent), sendIdIsString: typeof sendId === "string" })
 
-const session = join(root, ".tg", "state", "sessions", `${process.env.TG_PROFILE ?? "default"}.session`)
+const session = join(root, ".tg", "state", "sessions", `${process.env.WCTG_PROFILE ?? "default"}.session`)
 let sessionMode: string
 try {
   sessionMode = (statSync(session).mode & 0o777).toString(8)

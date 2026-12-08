@@ -11,7 +11,12 @@ import { VERSION } from "./version.js"
 
 const json = (stdout: string[]) => JSON.parse(stdout[0] ?? "")
 const ids = (answer: { items: { ref: string }[] }) => answer.items.map((one) => one.ref.split("/").at(-1))
-const env = (fields: Record<string, string> = {}) => ({ ...process.env, TG_API_ID: "1", TG_API_HASH: "h", ...fields })
+const env = (fields: Record<string, string> = {}) => ({
+  ...process.env,
+  WCTG_API_ID: "1",
+  WCTG_API_HASH: "h",
+  ...fields,
+})
 
 describe("the global options", () => {
   it("--version prints the version on stdout and nothing else", async () => {
@@ -599,7 +604,7 @@ describe("messages", () => {
   it("**models list kind:audio puts Parakeet first**, and transcribe --local or --model names the download instead of connecting", async () => {
     const cache = mkdtempSync(join(tmpdir(), "tg-models-"))
     const environment = {
-      env: { ...process.env, TG_API_ID: "1", TG_API_HASH: "h", WIRECAT_STATE_DIR: cache },
+      env: { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h", WIRECAT_STATE_DIR: cache },
       adapter: () => {
         throw new Error("a missing model must not cost a connection")
       },
@@ -1086,7 +1091,7 @@ describe("config", () => {
   })
 
   it("--defaults is refused in a process locked to one profile", async () => {
-    const { code } = await tg(["config", "set", "--defaults", "limit", "7"], { env: env({ TG_PROFILE_LOCK: "1" }) })
+    const { code } = await tg(["config", "set", "--defaults", "limit", "7"], { env: env({ WCTG_PROFILE_LOCK: "1" }) })
     expect(code).toBe(5)
   })
 })

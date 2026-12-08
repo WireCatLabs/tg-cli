@@ -138,7 +138,7 @@ tg personal doctor --online  # also connects once and reads the account; sends n
 ```
 
 It shows the version, the runtime, the profile, the config file, whether a session and the app
-credentials exist (never their values), whether `TG_*_DIR` moved the keyring entry, the local store
+credentials exist (never their values), whether `WCTG_*_DIR` moved the keyring entry, the local store
 (its path, its version, and how many chats and messages it holds), the sends of the last hour, and
 the runs kept.
 

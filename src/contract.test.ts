@@ -20,12 +20,12 @@ const PLACEHOLDER: Record<string, string> = {
   "run-id": "none",
   text: "hi",
   // `store backup x` wrote a real store file into the checkout, and it was committed once.
-  file: join(process.env.TG_TEST_SANDBOX ?? tmpdir(), "store-backup.db"),
+  file: join(process.env.WCTG_TEST_SANDBOX ?? tmpdir(), "store-backup.db"),
 }
 
 /** Options a command needs so the suite writes nothing outside its sandbox. */
 const CONFINED: Record<string, string[]> = {
-  "doctor reports create": ["--output", join(process.env.TG_TEST_SANDBOX ?? tmpdir(), "report.json")],
+  "doctor reports create": ["--output", join(process.env.WCTG_TEST_SANDBOX ?? tmpdir(), "report.json")],
 }
 
 const leaves = (list: readonly CommandInfo[]): CommandInfo[] =>
@@ -47,7 +47,7 @@ describe("the stdout contract", () => {
         tty: false,
         stdin: Object.assign(Readable.from(["hi"]), { isTTY: false }),
         keyring: memoryKeyring(),
-        env: { ...process.env, TG_API_ID: "1", TG_API_HASH: "h" },
+        env: { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h" },
         adapter: () => telegram,
         update: { fetch: async () => new Response("{}", { status: 404 }), spawn: () => 1 },
         system: {

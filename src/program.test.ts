@@ -78,7 +78,10 @@ describe("first-run discovery", () => {
     },
   ])("shows useful help before login: $argv", async ({ argv, phrases }) => {
     const adapter = vi.fn(() => scripted())
-    const result = await tg(argv, { adapter, env: { ...process.env, TG_API_ID: undefined, TG_API_HASH: undefined } })
+    const result = await tg(argv, {
+      adapter,
+      env: { ...process.env, WCTG_API_ID: undefined, WCTG_API_HASH: undefined },
+    })
     expect(result.code).toBe(0)
     for (const phrase of phrases) expect(result.stdout.join("\n")).toContain(phrase)
     expect(adapter).not.toHaveBeenCalled()
@@ -86,7 +89,7 @@ describe("first-run discovery", () => {
 
   it("makes the bundled skill and its setup part readable without credentials or a session", async () => {
     const adapter = vi.fn(() => scripted())
-    const env = { ...process.env, TG_API_ID: undefined, TG_API_HASH: undefined }
+    const env = { ...process.env, WCTG_API_ID: undefined, WCTG_API_HASH: undefined }
     const core = await tg(["skill", "show"], { adapter, env })
     expect(core.code).toBe(0)
     expect(core.stdout.join("\n")).toContain("[setup](references/setup.md) (`setup`)")
@@ -582,7 +585,7 @@ describe("sending", () => {
 
 describe("app credentials out of reach", () => {
   it("says the keyring is probably out of reach when this profile has logged in here, rather than to log in", async () => {
-    const env = { ...process.env, TG_API_ID: undefined, TG_API_HASH: undefined }
+    const env = { ...process.env, WCTG_API_ID: undefined, WCTG_API_HASH: undefined }
     const sessions = join(pathsFor().state, "sessions")
     mkdirSync(sessions, { recursive: true })
     writeFileSync(join(sessions, "reach.session"), "")
@@ -614,7 +617,7 @@ describe("app credentials out of reach", () => {
   })
 
   it("**serve and a timer's run treat an unreachable keyring as temporary**, so they retry; a missing login is never restarted", async () => {
-    const env = { ...process.env, TG_API_ID: undefined, TG_API_HASH: undefined }
+    const env = { ...process.env, WCTG_API_ID: undefined, WCTG_API_HASH: undefined }
     const sessions = join(pathsFor().state, "sessions")
     mkdirSync(sessions, { recursive: true })
     writeFileSync(join(sessions, "locked.session"), "")
@@ -622,7 +625,7 @@ describe("app credentials out of reach", () => {
 
     const locked = await tg(["locked", "serve"], { env })
     const never = await tg(["never", "serve"], { env })
-    const scheduled = await tg(["locked", "chats", "list", "--json"], { env: { ...env, TG_SCHEDULED: "full-sync" } })
+    const scheduled = await tg(["locked", "chats", "list", "--json"], { env: { ...env, WCTG_SCHEDULED: "full-sync" } })
 
     expect(locked.code).toBe(12)
     expect(JSON.parse(scheduled.stderr.at(-1) ?? "{}").error).toMatchObject({

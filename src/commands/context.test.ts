@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest"
 import { TELEGRAM } from "./context.js"
 
 const ME: AccountKey = { provider: "telegram", account: "100" }
-const fresh = () => join(mkdtempSync(join(process.env.TG_TEST_SANDBOX ?? tmpdir(), "store-")), "messages.db")
+const fresh = () => join(mkdtempSync(join(process.env.WCTG_TEST_SANDBOX ?? tmpdir(), "store-")), "messages.db")
 const among = TELEGRAM.deletedWithoutChat
 
 const supergroup: Chat = {
@@ -97,9 +97,9 @@ it("indexes every reference file by its link and its `tg skill show` name", () =
 
 describe("which profiles are signed in", () => {
   it("counts a profile signed in only when its session file is on this computer", () => {
-    const env = { TG_STATE_DIR: mkdtempSync(join(process.env.TG_TEST_SANDBOX ?? tmpdir(), "state-")) }
-    mkdirSync(join(env.TG_STATE_DIR, "sessions"))
-    writeFileSync(join(env.TG_STATE_DIR, "sessions", "personal.session"), "")
+    const env = { WCTG_STATE_DIR: mkdtempSync(join(process.env.WCTG_TEST_SANDBOX ?? tmpdir(), "state-")) }
+    mkdirSync(join(env.WCTG_STATE_DIR, "sessions"))
+    writeFileSync(join(env.WCTG_STATE_DIR, "sessions", "personal.session"), "")
     expect(TELEGRAM.profileState?.("personal", env)).toBe("signed-in")
     expect(TELEGRAM.profileState?.("default", env)).toBe("signed-out")
   })

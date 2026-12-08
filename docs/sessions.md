@@ -169,7 +169,7 @@ tg personal session end      # log out on Telegram's side, and delete the sessio
 the app. It does not delete the app id and hash from the keyring, and it leaves the local store as
 it is.
 
-A run with only `TG_CONFIG_DIR` or `TG_CACHE_DIR` moved still uses your own session file. There,
+A run with only `WCTG_CONFIG_DIR` or `WCTG_CACHE_DIR` moved still uses your own session file. There,
 `session end` and `account remove` keep that login and its file, and `session end` answers `ended: false` with
 `kept: "owners-sign-in"`. A run whose state folder is moved too forgets its own session file but does not log
 it out on Telegram, and answers `logged_out: false`: end that device from a Telegram app's list of sessions. Only a
@@ -212,14 +212,14 @@ You can also connect the same account in multiple profiles; a profile does not c
 ```sh
 tg personal chats list     # profile "personal"
 tg work chats list         # profile "work"
-export TG_PROFILE=work     # the same for the whole shell session
+export WCTG_PROFILE=work     # the same for the whole shell session
 ```
 
 **The first word is the profile when it is not a command.** A profile therefore cannot be called
 `chats`, `messages` or any other command word; `tg personal session start` refuses such a name. Names are
 letters, digits, dot, dash and underscore, starting with a letter or a digit.
 
-The order, first match wins: the first word, then `TG_PROFILE`. With
+The order, first match wins: the first word, then `WCTG_PROFILE`. With
 none of them, a command that uses an account stops with exit code `2` and lists the profiles on this
 computer; with none there yet, it says to run `tg personal setup`. `tg` never picks one, not even the
 only one. Commands that use no account run without a profile: `--help`, `--version`, `commands`,
@@ -231,8 +231,8 @@ A word that is not a command and has no command after it is an error that says s
 "nonsense" is not a command, so it was read as a profile name — and no command followed it.
 ```
 
-**`TG_PROFILE_LOCK` pins a process to one profile.** Set it where an agent runs, and a first word or
-`TG_PROFILE` naming any other profile is refused (exit code `5`). Without it, an agent could pick a
+**`WCTG_PROFILE_LOCK` pins a process to one profile.** Set it where an agent runs, and a first word or
+`WCTG_PROFILE` naming any other profile is refused (exit code `5`). Without it, an agent could pick a
 profile with fewer limits.
 
 What each profile is for, and how a profile works with a bot: [profiles and bots](profiles.md).
@@ -244,14 +244,14 @@ What each profile is for, and how a profile works with a bot: [profiles and bots
 | the session | `sessions/<profile>.session` in the state directory |
 | the app id and hash | the OS keyring, service `tg-cli`, entry `<profile>:api` |
 | the app id and hash, with no keyring | `credentials.json` in the settings directory |
-| the app id and hash, for CI | `TG_API_ID` and `TG_API_HASH`; they win over the keyring |
+| the app id and hash, for CI | `WCTG_API_ID` and `WCTG_API_HASH`; they win over the keyring |
 
 The directories are listed in [where files go](installation.md#where-files-go).
 
 On a machine with no keyring (a container, often), the app goes into `credentials.json` beside the
 settings, and `tg` says so once on stderr.
 
-> ⚠ **`TG_CONFIG_DIR`, `TG_STATE_DIR` and `TG_CACHE_DIR` move the keyring entry too.** With any of
+> ⚠ **`WCTG_CONFIG_DIR`, `WCTG_STATE_DIR` and `WCTG_CACHE_DIR` move the keyring entry too.** With any of
 > them set, the service name includes the settings directory. A login made without them is invisible
 > with them, and the other way round. Set them always, or never.
 

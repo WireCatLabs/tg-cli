@@ -265,7 +265,7 @@ const connect = (seed: Seed) => {
   stand.seed = seed
   return TelegramAdapter.open({
     credentials: { id: 1, hash: "h" },
-    sessionPath: join(mkdtempSync(join(process.env.TG_TEST_SANDBOX ?? "", "contract-")), "default.session"),
+    sessionPath: join(mkdtempSync(join(process.env.WCTG_TEST_SANDBOX ?? "", "contract-")), "default.session"),
   })
 }
 

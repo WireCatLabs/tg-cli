@@ -12,7 +12,7 @@ A few words this page uses:
   put its name before the command: `tg work chats list`. See [profiles and bots](profiles.md).
 - **Option** (or flag): a word added to one command, such as `--limit 5`. It changes only that run.
 - **Environment variable**: a named value that your terminal or your agent's process gives to
-  `tg`, such as `TG_PROFILE=work`.
+  `tg`, such as `WCTG_PROFILE=work`.
 - **Default**: the value `tg` uses when nothing else sets one.
 
 ## What you can set
@@ -129,7 +129,7 @@ PowerShell, type `tg.cmd` instead of `tg`. An existing file is never replaced by
 
 - **In the file:** the value stays for later commands. `tg personal config set limit 50` saves it.
 - **With an environment variable:** the value holds for one terminal or one agent process.
-  For example, `TG_PROFILE` chooses a profile and `TG_TIMEOUT` limits how long a command may run.
+  For example, `WCTG_PROFILE` chooses a profile and `WCTG_TIMEOUT` limits how long a command may run.
   Only some settings have a variable.
 - **With an option:** `--limit 5` changes only this one command.
 

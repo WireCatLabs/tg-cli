@@ -23,12 +23,12 @@ const doctor = async (env: NodeJS.ProcessEnv) => {
 
 describe.skipIf(process.platform === "win32")("doctor's session files block", () => {
   const sandbox = () => {
-    const root = mkdtempSync(join(process.env.TG_TEST_SANDBOX ?? tmpdir(), "doctor-files-"))
+    const root = mkdtempSync(join(process.env.WCTG_TEST_SANDBOX ?? tmpdir(), "doctor-files-"))
     const env = {
       ...process.env,
       MESSAGING_STORE: join(root, "messages.db"),
-      TG_CONFIG_DIR: join(root, "config"),
-      TG_STATE_DIR: join(root, "state"),
+      WCTG_CONFIG_DIR: join(root, "config"),
+      WCTG_STATE_DIR: join(root, "state"),
     }
     const path = sessionFile("default", env)
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 })

@@ -16,7 +16,7 @@ const unreachable = () => {
 
 const tg = async (argv: string[], { store, online = true }: { store: string; online?: boolean }) => {
   const streams = captureStreams()
-  const env = { ...process.env, MESSAGING_STORE: store, ...(online ? { TG_API_ID: "1", TG_API_HASH: "h" } : {}) }
+  const env = { ...process.env, MESSAGING_STORE: store, ...(online ? { WCTG_API_ID: "1", WCTG_API_HASH: "h" } : {}) }
   const code = await run(argv, {
     streams,
     tty: false,
@@ -182,7 +182,7 @@ describe("saving to the store", () => {
   })
 
   it("points at the test sandbox, never the owner's store", () => {
-    expect(storePath()).toContain(process.env.TG_TEST_SANDBOX ?? "no sandbox")
+    expect(storePath()).toContain(process.env.WCTG_TEST_SANDBOX ?? "no sandbox")
   })
 
   it("**hides a chat the account left, and `store clear --left` deletes it** only with --allow-dangerous", async () => {
@@ -195,7 +195,7 @@ describe("saving to the store", () => {
         streams,
         tty: false,
         keyring: memoryKeyring(),
-        env: { ...process.env, MESSAGING_STORE: store, TG_API_ID: "1", TG_API_HASH: "h" },
+        env: { ...process.env, MESSAGING_STORE: store, WCTG_API_ID: "1", WCTG_API_HASH: "h" },
         adapter: () => adapter,
       })
       return { code, stdout: streams.stdout, stderr: streams.stderr }
@@ -226,7 +226,7 @@ describe("the tgcli parity follow-ups, offline", () => {
   it("retries no job when none failed, and refreshes metadata only for stored chats that lack it", async () => {
     const store = freshStore()
     const state = mkdtempSync(join(tmpdir(), "tg-state-"))
-    const env = { ...process.env, MESSAGING_STORE: store, TG_STATE_DIR: state, TG_API_ID: "1", TG_API_HASH: "h" }
+    const env = { ...process.env, MESSAGING_STORE: store, WCTG_STATE_DIR: state, WCTG_API_ID: "1", WCTG_API_HASH: "h" }
     const call = async (argv: string[]) => {
       const out = captureStreams()
       const code = await run(argv, { streams: out, tty: false, keyring: memoryKeyring(), env, adapter: () => telegram })

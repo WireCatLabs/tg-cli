@@ -27,7 +27,7 @@ vi.mock("@wirecat/cli-core", async (original) => ({
 vi.mock("@wirecat/cli-base/skill", async (original) => ({
   ...(await original<typeof import("@wirecat/cli-base/skill")>()),
   installSkill: vi.fn((_app, _skill, options: { targets: string[] }) =>
-    options.targets.map((target) => join(process.env.TG_TEST_SANDBOX ?? "", target, "tg-cli", "SKILL.md")),
+    options.targets.map((target) => join(process.env.WCTG_TEST_SANDBOX ?? "", target, "tg-cli", "SKILL.md")),
   ),
 }))
 vi.mock("../browser.js", () => ({
@@ -49,13 +49,13 @@ vi.mock("../telegram/registration.js", async (original) => ({
 
 let env: NodeJS.ProcessEnv
 beforeEach(() => {
-  const root = mkdtempSync(join(process.env.TG_TEST_SANDBOX ?? "", "setup-"))
+  const root = mkdtempSync(join(process.env.WCTG_TEST_SANDBOX ?? "", "setup-"))
   env = {
     ...process.env,
     CI: "",
-    TG_CONFIG_DIR: join(root, "config"),
-    TG_STATE_DIR: join(root, "state"),
-    TG_CACHE_DIR: join(root, "cache"),
+    WCTG_CONFIG_DIR: join(root, "config"),
+    WCTG_STATE_DIR: join(root, "state"),
+    WCTG_CACHE_DIR: join(root, "cache"),
     MESSAGING_STORE: join(root, "messages.db"),
   }
   input.answers = []
@@ -67,8 +67,8 @@ beforeEach(() => {
 })
 
 const withKeys = () => {
-  env.TG_API_ID = "1"
-  env.TG_API_HASH = "synthetic-env-hash"
+  env.WCTG_API_ID = "1"
+  env.WCTG_API_HASH = "synthetic-env-hash"
 }
 const existingSession = (profile = "default") => {
   const path = sessionFile(profile, env)
@@ -98,7 +98,7 @@ const execute = async (argv: string[], environment: Partial<Environment> = {}, o
       await prompts.code()
       await prompts.password()
     }
-    const path = sessionFile(env.TG_PROFILE ?? "default", env)
+    const path = sessionFile(env.WCTG_PROFILE ?? "default", env)
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, "synthetic session")
     return { id: "1", name: "Owner", username: null }
@@ -119,7 +119,7 @@ const execute = async (argv: string[], environment: Partial<Environment> = {}, o
 
 describe("setup", () => {
   it("**needs a profile name on a new computer**, and says which command to run", async () => {
-    const { TG_PROFILE: _, ...unnamed } = env
+    const { WCTG_PROFILE: _, ...unnamed } = env
     const result = await execute(["setup", "--json"], { env: unnamed, tty: false })
     expect(result.code).toBe(2)
     expect(JSON.parse(result.stderr.at(-1) ?? "").error.message).toContain("create one with `tg personal setup`")
@@ -337,8 +337,8 @@ describe("setup", () => {
 
   it("does not request new keys when an existing session has lost access to its credentials", async () => {
     existingSession()
-    delete env.TG_API_ID
-    delete env.TG_API_HASH
+    delete env.WCTG_API_ID
+    delete env.WCTG_API_HASH
     const result = await execute(["setup", "--agent", "none", "--json"])
     expect(result.code).toBe(4)
     expect(result.opened).not.toHaveBeenCalled()
@@ -433,9 +433,9 @@ describe("setup", () => {
 
   it.each(["account.show", "chats.list"])("respects a denied %s permission before connecting", async (permission) => {
     existingSession()
-    mkdirSync(env.TG_CONFIG_DIR ?? "", { recursive: true })
+    mkdirSync(env.WCTG_CONFIG_DIR ?? "", { recursive: true })
     writeFileSync(
-      join(env.TG_CONFIG_DIR ?? "", "config.json"),
+      join(env.WCTG_CONFIG_DIR ?? "", "config.json"),
       JSON.stringify({ profiles: {}, defaults: { permissions: { [permission]: "deny" } } }),
     )
     const result = await execute(["setup", "--agent", "none", "--json"])

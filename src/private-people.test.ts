@@ -12,8 +12,8 @@ it("authors local contact metadata and classifies cached channels without a mess
   const env = {
     ...process.env,
     MESSAGING_STORE: join(root, "messages.db"),
-    TG_CONFIG_DIR: join(root, "config"),
-    TG_STATE_DIR: join(root, "state"),
+    WCTG_CONFIG_DIR: join(root, "config"),
+    WCTG_STATE_DIR: join(root, "state"),
   }
   rememberAccount(app, "default", "1", env)
   const key = { provider: "telegram", account: "1" }

@@ -104,7 +104,7 @@ const clockTime = (time: Date): string => {
 const SCANNED = "scan accepted, finishing sign-in"
 
 const KEYS_IN = {
-  environment: "from TG_API_ID and TG_API_HASH",
+  environment: "from WCTG_API_ID and WCTG_API_HASH",
   keyring: "in the keyring",
   file: "in a file beside the config, where there is no keyring",
 } as const

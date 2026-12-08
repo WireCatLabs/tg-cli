@@ -36,8 +36,8 @@ describe("sync runs right after install, whatever the shared WireCat config hold
         env: {
           ...process.env,
           MESSAGING_STORE: join(mkdtempSync(join(tmpdir(), "tg-install-")), "messages.db"),
-          TG_API_ID: "1",
-          TG_API_HASH: "h",
+          WCTG_API_ID: "1",
+          WCTG_API_HASH: "h",
           ...env,
         },
         adapter: () => scripted({ history: async () => ({ items: [message], hasMore: false }) }),

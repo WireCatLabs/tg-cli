@@ -123,14 +123,14 @@ command writes nothing itself.
 
 The paths are full because an app started from the desktop does not see the terminal's `PATH`. On
 Windows `tg` is a `tg.cmd` file, which an app without a shell cannot start. The entry copies
-`TG_CONFIG_DIR`, `TG_STATE_DIR`, `TG_CACHE_DIR`, `MESSAGING_STORE` and `XDG_RUNTIME_DIR` when they
-are set; never `TG_API_ID`, `TG_API_HASH` or the session.
+`WCTG_CONFIG_DIR`, `WCTG_STATE_DIR`, `WCTG_CACHE_DIR`, `MESSAGING_STORE` and `XDG_RUNTIME_DIR` when they
+are set; never `WCTG_API_ID`, `WCTG_API_HASH` or the session.
 
 If Node came from nvm, fnm or Volta, its path belongs to one Node version. Run `tg personal mcp config` again
 after you change it. Run from `npx`, the command refuses: npx clears its cache, and the path would
 stop existing.
 
-⚠ **`TG_CONFIG_DIR`, `TG_STATE_DIR` and `TG_CACHE_DIR` change where the login is looked for.** If
+⚠ **`WCTG_CONFIG_DIR`, `WCTG_STATE_DIR` and `WCTG_CACHE_DIR` change where the login is looked for.** If
 they are set in the terminal and not for the MCP app, or the other way round, the server answers
 "no session" although `tg` works in the terminal. Set them the same in both, or in neither.
 

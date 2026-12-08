@@ -156,7 +156,7 @@ other tools:
 
 `tg personal doctor` prints the exact paths on this machine.
 
-Each directory can be moved with a variable: `TG_CONFIG_DIR`, `TG_STATE_DIR`, `TG_CACHE_DIR`,
+Each directory can be moved with a variable: `WCTG_CONFIG_DIR`, `WCTG_STATE_DIR`, `WCTG_CACHE_DIR`,
 `MESSAGING_STORE` (the store file itself) and `WIRECAT_STATE_DIR` (the WireCat folder: the store and the models).
 
 On macOS, versions before 0.48.0 kept the first three folders in `~/Library`; the first run of a newer version
@@ -167,7 +167,7 @@ folder, from `~/.local/share/cli-messaging/` and `~/.cache/cli-common/models/`. 
 store, `tg` stops and names both files; keep one and run again
 ([two different copies of the store](troubleshooting.md#two-different-copies-of-the-store---nothing-was-moved-or-changed)).
 
-> ⚠ **`TG_CONFIG_DIR`, `TG_STATE_DIR` and `TG_CACHE_DIR` also move the keyring entry.** A login made
+> ⚠ **`WCTG_CONFIG_DIR`, `WCTG_STATE_DIR` and `WCTG_CACHE_DIR` also move the keyring entry.** A login made
 > with one of them set is invisible without it, and the other way round: the command answers "no
 > session" although you are logged in. Set them always, or never. `tg config show` says when one is
 > set.
@@ -211,7 +211,7 @@ after a check, when there is no newer version, or when no server was restarted.
 
 Once a day, at a terminal, `tg` says on stderr that a newer version is on npm. It never says so with
 `--json`, into a pipe, with `--quiet` or in CI. To turn it off: `tg config set update_check false
---defaults`, or `TG_NO_UPDATE_CHECK=1`.
+--defaults`, or `WCTG_NO_UPDATE_CHECK=1`.
 
 From source: `git pull && pnpm install && pnpm build`. From npx: `npx @wirecat/tg-cli@latest`.
 

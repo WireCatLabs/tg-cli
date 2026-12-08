@@ -16,10 +16,10 @@ const setup = () => {
   const root = mkdtempSync(join(tmpdir(), "tg-reply-options-"))
   const env = {
     ...process.env,
-    TG_CONFIG_DIR: join(root, "config"),
-    TG_STATE_DIR: join(root, "state"),
+    WCTG_CONFIG_DIR: join(root, "config"),
+    WCTG_STATE_DIR: join(root, "state"),
     MESSAGING_STORE: join(root, "messages.db"),
-    TG_PROFILE: "default",
+    WCTG_PROFILE: "default",
   }
   const never = vi.fn(() => {
     throw new Error("local reply commands must never connect")
