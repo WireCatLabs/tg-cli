@@ -109,19 +109,19 @@ const importBatch = async (
     await store.messages.saveMessages(account, chat.id, await Promise.all(fresh.map(named)), { via: "import" })
 }
 
+// A full archive takes minutes (a synthetic 687 MiB one, 6 min): a first import must not stop at a long command's 5.
+const IMPORT_LIMIT_MS = 60 * 60_000
+
 /**
- * `import` — a Telegram Desktop JSON export into this profile's own history, as a sync would have saved it. A full
- * archive takes minutes (a synthetic 687 MB one, 6 min), and a run cut short keeps what it saved: a second run skips it.
+ * `import` — a Telegram Desktop JSON export into this profile's own history, as a sync would have saved it. A run cut
+ * short keeps what it saved: a second run skips it.
  */
 export const importCommand = (): Command =>
   runsLong(
     annotate(new Command("import"), {
       output: { entity: "telegram_import" },
       effects: LOCAL_WRITE,
-      examples: [
-        "tg personal import ~/Downloads/Telegram/result.json --yes",
-        "tg personal import ~/Downloads/Telegram/result.json --yes --timeout 30m",
-      ],
+      examples: ["tg personal import ~/Downloads/Telegram/result.json --yes"],
     })
       .summary("load a Telegram Desktop JSON export into this profile's local store")
       .description(
@@ -141,17 +141,7 @@ export const importCommand = (): Command =>
           async (store, account) => {
             if (!dryRun) refuseUnpermitted(context, yes)
             const { readDesktopExport } = await import("../telegram/desktop-export.js")
-            // The deadline's own error does not say how to go on, so a long import says it once, while it runs.
-            let told = false
-            const say = (line: string) => {
-              context.renderer.note(
-                told
-                  ? line
-                  : `${line} — if it stops at its time limit, run it again (what it saved is kept) or add --timeout 30m`,
-              )
-              told = true
-            }
-            const exported = await readDesktopExport(path, account.account, say)
+            const exported = await readDesktopExport(path, account.account, (line) => context.renderer.note(line))
             const counts: Counts = { chats: { new: 0, known: 0, left: 0 }, messages: { new: 0, unchanged: 0 } }
             const named = knownNames(store, account.provider)
             let chat: ImportedChat | undefined
@@ -169,4 +159,5 @@ export const importCommand = (): Command =>
         )
         renderAnswer(this, context, itemOf(snakeKeys(answer)))
       }),
+    { limitMs: IMPORT_LIMIT_MS },
   )
