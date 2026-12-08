@@ -3,6 +3,14 @@
 Notable changes to `@wirecat/tg-cli`. One section per version, newest first; versions follow
 [semantic versioning](https://semver.org), so before `1.0.0` the command interface may still change.
 
+## 0.144.11 — 08.12.2026
+
+### Fixed
+
+- **A first import of a full archive no longer stops at 5 minutes.** `import` gets an hour by default, as a long
+  command with its own limit (cli-core 3.17.7), so a 690 MB export (about 6 minutes) needs no `--timeout`. The owner's
+  shared `long_command_timeout`, `TG_TIMEOUT` and `--timeout` still set another limit.
+
 ## 0.144.10 — 08.12.2026
 
 ### Fixed
