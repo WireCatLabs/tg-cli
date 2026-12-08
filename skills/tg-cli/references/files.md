@@ -48,6 +48,7 @@ authorized fetch, `--catch-up` prepares local search within `--catch-up-chunks`,
 `--catch-up-messages` and `--catch-up-time`; `--no-catch-up` overrides profile `search_catch_up`.
 from_dir and retained-file transfer protect known credential files/folders, CLI folders and the message store;
 MCP output_dir protects these locations too. Ordinary hidden working folders are allowed.
+Over MCP, messages download without output_dir saves into the owner's ~/Downloads and answers full paths.
 Local PDF text has no fixed page-count limit or separate 30-second cutoff; cancellation and file/text budgets apply.
 Local voice requires complete mono/stereo Ogg Opus without a ten-minute cutoff; long recordings need more memory.
 No models are downloaded and no remote provider is called.
