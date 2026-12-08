@@ -14,6 +14,6 @@ set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 [ -f "$root/dist/bin/tg.js" ] || { echo "no build in $root — run pnpm build first" >&2; exit 1; }
 
-export TG_CONFIG_DIR="$root/.tg/config" TG_STATE_DIR="$root/.tg/state" TG_CACHE_DIR="$root/.tg/cache"
+export WCTG_CONFIG_DIR="$root/.tg/config" WCTG_STATE_DIR="$root/.tg/state" WCTG_CACHE_DIR="$root/.tg/cache"
 export MESSAGING_STORE="$root/.tg/messages.db"
 exec node "$root/dist/bin/tg.js" "$@"

@@ -433,11 +433,11 @@ tg personal server status  # starts_at_login says whether it starts at the next 
 
 On macOS the agent goes into `~/Library/LaunchAgents/`. `install` enables the unit, so it starts at every login and
 after a reboot; a unit an older tg installed is not enabled until you run `server install` again. A unit installed
-from a development checkout (with its own `TG_*_DIR` folders) is written but not enabled.
+from a development checkout (with its own `WCTG_*_DIR` folders) is written but not enabled.
 
 - The unit runs the `node` and the `tg` that installed it. Install it again after moving either,
   for example after changing Node versions.
-- It gets the profile and the `TG_*_DIR` and `MESSAGING_STORE` variables of the shell that ran
+- It gets the profile and the `WCTG_*_DIR` and `MESSAGING_STORE` variables of the shell that ran
   `server install`, and nothing else.
 - **Check it once after `server start`:** `tg personal server logs`. A service reads the app from the keyring.
   A keyring that stays locked until you log in makes it fail; systemd tries again every 30 s, and the

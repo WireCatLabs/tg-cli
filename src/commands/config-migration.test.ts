@@ -11,7 +11,7 @@ it("config migrate fills the missing settings without connecting, keeps the owne
   writeFileSync(path, original)
   const run = (...args: string[]) =>
     tg(["config", "migrate", ...args, "--json"], {
-      env: { ...process.env, TG_CONFIG_DIR: directory },
+      env: { ...process.env, WCTG_CONFIG_DIR: directory },
       adapter: () => {
         throw new Error("configuration migration connected")
       },

@@ -80,7 +80,7 @@ tg support bot auth set
 tg personal bot list --check  # every name with a bot token, and which bot each is
 ```
 
-Without a name it is `TG_PROFILE`; without that, the command stops and lists the profiles.
+Without a name it is `WCTG_PROFILE`; without that, the command stops and lists the profiles.
 
 ## The token
 
@@ -93,7 +93,7 @@ tg sales bot me           # the bot's id, name and username
 tg sales bot auth remove  # forget it
 ```
 
-`TG_BOT_TOKEN` wins over the keyring when it is set — that is how CI does it. `auth set` does not
+`WCTG_BOT_TOKEN` wins over the keyring when it is set — that is how CI does it. `auth set` does not
 store the variable's token.
 
 Telegram puts the token in the address of every request. `tg` never prints that address: not in an
@@ -214,7 +214,7 @@ tg sales bot messages sync -1001234567890 --last 200 --pause 1s
 uses the newest message the bot has kept for the chat. If there is none, it reads the newest from
 the same profile's personal session, if it has one. If neither knows a number, it exits with code `2` and asks for `--until-id`.
 It uses the profile's own Telegram app credentials (`api_id` and `api_hash`), never another profile's;
-`TG_API_ID` and `TG_API_HASH` also work. No personal login is made.
+`WCTG_API_ID` and `WCTG_API_HASH` also work. No personal login is made.
 
 - `--limit` bounds messages fetched in this run (1,000 by default).
 - `--page-size` bounds the message numbers requested per page, at most 100.

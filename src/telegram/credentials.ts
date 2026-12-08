@@ -27,7 +27,7 @@ export const parseApiHash = (typed: string): string => {
   return trimmed
 }
 
-/** `TG_API_ID` and `TG_API_HASH` outrank the keyring, for CI, as `MAX_TOKEN` does in max-cli. */
+/** `WCTG_API_ID` and `WCTG_API_HASH` outrank the keyring, for CI, as `MAX_TOKEN` does in max-cli. */
 export const apiCredentials = ({ profile, env = process.env, keyring, warn }: ApiCredentialOptions) => {
   const store = new Credentials({
     configDir: pathsFor(env).config,
@@ -41,8 +41,8 @@ export const apiCredentials = ({ profile, env = process.env, keyring, warn }: Ap
 
   return {
     read: (): ApiCredentials | undefined => {
-      if (env.TG_API_ID && env.TG_API_HASH) {
-        return { id: parseApiId(env.TG_API_ID), hash: parseApiHash(env.TG_API_HASH) }
+      if (env.WCTG_API_ID && env.WCTG_API_HASH) {
+        return { id: parseApiId(env.WCTG_API_ID), hash: parseApiHash(env.WCTG_API_HASH) }
       }
       const stored = store.read(account)
       if (!stored) return undefined
@@ -51,7 +51,7 @@ export const apiCredentials = ({ profile, env = process.env, keyring, warn }: Ap
     },
     /** Where they are read from — never the values. */
     source: (): "environment" | "keyring" | "file" | undefined => {
-      if (env.TG_API_ID && env.TG_API_HASH) return "environment"
+      if (env.WCTG_API_ID && env.WCTG_API_HASH) return "environment"
       const stored = store.read(account)
       return stored ? (stored.source === "keyring" ? "keyring" : "file") : undefined
     },

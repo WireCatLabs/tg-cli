@@ -132,7 +132,7 @@ function full(fields: Record<string, unknown> = {}) {
 const open = async () => {
   const adapter = await TelegramAdapter.open({
     credentials: { id: 1, hash: "h" },
-    sessionPath: join(mkdtempSync(join(process.env.TG_TEST_SANDBOX ?? "", "stats-")), "default.session"),
+    sessionPath: join(mkdtempSync(join(process.env.WCTG_TEST_SANDBOX ?? "", "stats-")), "default.session"),
   })
   const client = stand.client
   client.answers = { "stats.getMegagroupStats": megagroupStats(), "stats.getBroadcastStats": broadcastStats() }

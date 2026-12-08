@@ -31,14 +31,14 @@ const closedPort = async () => {
 }
 
 describe("resolveProxy", () => {
-  it("prefers TG_PROXY to the profile's setting", () => {
+  it("prefers WCTG_PROXY to the profile's setting", () => {
     const resolved = resolveProxy(settings({ proxy: "socks5://profile.example:1080" }), {
-      env: { TG_PROXY: "http://env.example:3128" },
+      env: { WCTG_PROXY: "http://env.example:3128" },
       keyring: memoryKeyring(),
       checks: bareCheck,
     })
 
-    expect(resolved).toMatchObject({ from: "TG_PROXY", proxy: { kind: "http", host: "env.example" } })
+    expect(resolved).toMatchObject({ from: "WCTG_PROXY", proxy: { kind: "http", host: "env.example" } })
   })
 
   it("takes the profile's setting over the defaults, and adds the secret kept in the keyring", () => {
@@ -149,7 +149,7 @@ describe("TelegramAdapter through a proxy", () => {
     const port = await closedPort()
     const adapter = await TelegramAdapter.open({
       credentials: { id: 1, hash: "h" },
-      sessionPath: join(mkdtempSync(join(process.env.TG_TEST_SANDBOX ?? "", "proxy-")), "default.session"),
+      sessionPath: join(mkdtempSync(join(process.env.WCTG_TEST_SANDBOX ?? "", "proxy-")), "default.session"),
       proxy: parseProxy(`http://127.0.0.1:${port}`, "x"),
       diagnostic: () => {},
     })

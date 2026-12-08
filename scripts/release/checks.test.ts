@@ -6,7 +6,7 @@ import { changelogProblemsOf, docsRules } from "./checks.ts"
 
 describe("docsRules", () => {
   it("passes over links out of the repository and the generated page, and holds user pages", () => {
-    const root = mkdtempSync(join(process.env.TG_TEST_SANDBOX ?? "", "docs-"))
+    const root = mkdtempSync(join(process.env.WCTG_TEST_SANDBOX ?? "", "docs-"))
     mkdirSync(join(root, "docs"))
     writeFileSync(join(root, "docs", "commands.md"), "# Commands\n\n~~old~~ CLI-1\n")
     writeFileSync(join(root, "docs", "usage.md"), "# Usage\n\n~~was~~ now (NEED-3)\n")

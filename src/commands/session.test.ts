@@ -77,7 +77,7 @@ describe("session start", () => {
   it("**logs in by QR code with the stored app** and answers with the account", async () => {
     const seen: { prompts?: LoginPrompts; opened?: unknown } = {}
     const { code, stdout, stderr } = await tg(["session", "start", "--json"], {
-      env: { ...process.env, TG_API_ID: "1", TG_API_HASH: "h" },
+      env: { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h" },
       adapter: (options) => {
         seen.opened = options.credentials
         return loginAdapter(seen)
@@ -102,7 +102,7 @@ describe("session start", () => {
   it("says until when the QR code is valid in the computer's zone, and names it", async () => {
     vi.stubEnv("TZ", "Asia/Vladivostok")
     const { code, stderr } = await tg(["session", "start", "--json"], {
-      env: { ...process.env, TG_API_ID: "1", TG_API_HASH: "h" },
+      env: { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h" },
       adapter: () => loginAdapter({}),
     })
 
@@ -120,7 +120,7 @@ describe("session start", () => {
   it("tells a person who is logged in, where the session is, and where the app keys live", async () => {
     const { stdout } = await tg(["session", "start"], {
       tty: true,
-      env: { ...process.env, TG_API_ID: "1", TG_API_HASH: "h" },
+      env: { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h" },
       adapter: () => loginAdapter({}),
     })
 
@@ -128,7 +128,7 @@ describe("session start", () => {
       [
         "Logged in as Owner (id 1) — profile default.",
         `Session:  ${shownPath(sessionFile("default"))}`,
-        "App keys: from TG_API_ID and TG_API_HASH",
+        "App keys: from WCTG_API_ID and WCTG_API_HASH",
         "Next:     tg default chats list · tg default server install to keep the archive current",
       ].join("\n"),
     )
@@ -136,7 +136,7 @@ describe("session start", () => {
 
   it("**says it was already logged in** when Telegram still accepts the session and nothing was asked", async () => {
     const still = { ...loginAdapter({}), login: async () => ({ id: "1", name: "Owner", username: null }) }
-    const env = { ...process.env, TG_API_ID: "1", TG_API_HASH: "h" }
+    const env = { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h" }
     const pretty = await tg(["tgtest", "session", "start", "phone"], { tty: true, env, adapter: () => still })
     const json = await tg(["session", "start", "--json"], { env, adapter: () => still })
 
@@ -151,7 +151,7 @@ describe("session start", () => {
     const seen: { prompts?: LoginPrompts } = {}
     answers.queue = ["+34600000000"]
     const { code } = await tg(["session", "start", "phone"], {
-      env: { ...process.env, TG_API_ID: "1", TG_API_HASH: "h" },
+      env: { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h" },
       adapter: () => loginAdapter(seen),
     })
 
@@ -165,7 +165,7 @@ describe("session start", () => {
     const seen: { prompts?: LoginPrompts } = {}
     answers.queue = ["+34600000000"]
     const { code } = await tg(["session", "start", "phone", "--sms"], {
-      env: { ...process.env, TG_API_ID: "1", TG_API_HASH: "h" },
+      env: { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h" },
       adapter: () => loginAdapter(seen),
     })
     expect(code).toBe(0)
@@ -245,7 +245,7 @@ describe("session start", () => {
 
   it("**prints the QR code as text an agent pastes into the chat**, with no terminal, and each code as a JSON line", async () => {
     const { code, stderr } = await tg(["session", "start", "--json"], {
-      env: { ...process.env, TG_API_ID: "1", TG_API_HASH: "h" },
+      env: { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h" },
       tty: false,
       stdin: Object.assign(Readable.from([]), { isTTY: false }),
       adapter: () => ({
@@ -285,7 +285,7 @@ describe("session start", () => {
         return { id: "1", name: "Owner", username: null }
       },
     })
-    const env = { ...process.env, TG_API_ID: "1", TG_API_HASH: "h" }
+    const env = { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h" }
 
     const json = await tg(["session", "start", "--json"], { env, adapter: scanning })
     const events = json.stderr.filter((line) => line.startsWith('{"event"')).map((line) => JSON.parse(line))
@@ -302,7 +302,7 @@ describe("session start", () => {
     Object.defineProperty(process.stderr, "columns", { value: columns, configurable: true })
     try {
       const { code, stderr } = await tg(["session", "start"], {
-        env: { ...process.env, TG_API_ID: "1", TG_API_HASH: "h" },
+        env: { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h" },
         adapter: () => loginAdapter({}),
       })
       expect(code).toBe(0)
@@ -336,7 +336,7 @@ describe("session start", () => {
     expect(code).toBe(2)
     expect(JSON.parse(stderr.at(-1) ?? "").error.message).toContain("asks questions — run it in a terminal")
     const phone = await tg(["session", "start", "phone", "--json"], {
-      env: { ...process.env, TG_API_ID: "1", TG_API_HASH: "h" },
+      env: { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h" },
       adapter: () => loginAdapter({}),
     })
     expect(JSON.parse(phone.stderr.at(-1) ?? "").error.message).toContain("asks questions — run it in a terminal")
@@ -380,7 +380,7 @@ describe("session start", () => {
 
   it("still refuses a phone login without a terminal when --answer-stdin is left out", async () => {
     const { code, stderr } = await tg(["session", "start", "phone", "--json"], {
-      env: { ...process.env, TG_API_ID: "1", TG_API_HASH: "h" },
+      env: { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h" },
       tty: false,
       stdin: Object.assign(new PassThrough(), { isTTY: false }),
       adapter: () => loginAdapter({}),
@@ -391,7 +391,7 @@ describe("session start", () => {
 
   it("refuses a profile named like a command", async () => {
     const { code, stderr } = await tg(["session", "start", "--json"], {
-      env: { ...process.env, TG_PROFILE: "chats", TG_API_ID: "1", TG_API_HASH: "h" },
+      env: { ...process.env, WCTG_PROFILE: "chats", WCTG_API_ID: "1", WCTG_API_HASH: "h" },
       adapter: () => loginAdapter({}),
     })
 
@@ -419,7 +419,7 @@ describe("session end", () => {
     const seen: { loggedOut?: boolean } = {}
 
     const { code, stdout } = await tg(["ending", "session", "end", "--json"], {
-      env: { ...process.env, TG_API_ID: "1", TG_API_HASH: "h" },
+      env: { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h" },
       adapter: () => loginAdapter(seen),
     })
 
@@ -455,7 +455,7 @@ describe("session end", () => {
 
       try {
         const { code, stderr } = await tg(["served", "session", "end", "--json"], {
-          env: { ...process.env, TG_API_ID: "1", TG_API_HASH: "h" },
+          env: { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h" },
           adapter: () => loginAdapter(seen),
         })
 
@@ -491,7 +491,7 @@ describe("session status and session list", () => {
   })
 
   it("**lists the profiles with no profile named**, and `account list` is gone", async () => {
-    const { TG_PROFILE: _, ...unnamed } = process.env
+    const { WCTG_PROFILE: _, ...unnamed } = process.env
 
     const listed = await tg(["session", "list", "--json=profile,account"], { env: unnamed })
     const gone = await tg(["account", "list", "--json=profile"], { env: unnamed })

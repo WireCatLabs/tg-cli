@@ -10,7 +10,7 @@ describe("the shared release through the Telegram program", () => {
   it("counts stored group activity offline without asking for membership", async () => {
     const store = join(mkdtempSync(join(tmpdir(), "tg-release-stats-")), "messages.db")
     const online = scripted()
-    const env = { ...process.env, TG_API_ID: "1", TG_API_HASH: "h", MESSAGING_STORE: store }
+    const env = { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h", MESSAGING_STORE: store }
     expect((await tg(["messages", "list", chat.id, "--json"], { env, adapter: () => online })).code).toBe(0)
     const connect = vi.fn(() => {
       throw new Error("offline stats must not connect")
@@ -61,8 +61,8 @@ describe("the shared release through the Telegram program", () => {
   it("serves, revokes and configures only the profiles named", async () => {
     const configDir = mkdtempSync(join(tmpdir(), "tg-release-profiles-"))
     writeFileSync(join(configDir, "config.json"), JSON.stringify({ profiles: { personal: {}, work: {} } }))
-    const { TG_PROFILE: _named, ...unnamedEnv } = process.env
-    const env = { ...unnamedEnv, TG_API_ID: "1", TG_API_HASH: "h", TG_CONFIG_DIR: configDir }
+    const { WCTG_PROFILE: _named, ...unnamedEnv } = process.env
+    const env = { ...unnamedEnv, WCTG_API_ID: "1", WCTG_API_HASH: "h", WCTG_CONFIG_DIR: configDir }
     const connect = vi.fn(() => {
       throw new Error("choosing profiles must not connect")
     })

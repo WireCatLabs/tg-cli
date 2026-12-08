@@ -95,7 +95,7 @@ the agent opened a chat.
 ## Running on a schedule
 
 - **`tg personal schedule`.** Built in: `tg` makes the timer itself (systemd, launchd or Task Scheduler). `schedule
-  agent` starts `claude` or `codex` with a prompt and `TG_READ_ONLY=1`, so the agent reads and drafts but cannot
+  agent` starts `claude` or `codex` with a prompt and `WCTG_READ_ONLY=1`, so the agent reads and drafts but cannot
   send; `schedule command` runs a `tg` command, for example to keep a chat's history saved. Give `--every 2h`,
   `--at 08:30` or `--at-time 30m` (one run). Manage them with `schedule list`, `schedule run <name>` and
   `schedule remove <name>`:

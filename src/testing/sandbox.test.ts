@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest"
 describe("the test sandbox", () => {
   it("keeps every directory a test can write inside the file's own sandbox", () => {
     const written = [
-      ...Object.values(resolvePaths({ appName: "tg-cli", prefix: "TG" })),
+      ...Object.values(resolvePaths({ appName: "tg-cli", prefix: "WCTG" })),
       resolvePaths({ appName: "WireCat", prefix: "WIRECAT" }).state,
       storePath(),
     ]

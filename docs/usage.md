@@ -129,7 +129,7 @@ site for you. Both steps, and what is kept where: [login, sessions and profiles]
 you type; the login code and the phone number are asked, or read from stdin. An argument is visible
 to every process on the machine in `ps`, and stays in your shell history.
 
-For CI, `TG_API_ID` and `TG_API_HASH` give the app without the keyring; they win over it.
+For CI, `WCTG_API_ID` and `WCTG_API_HASH` give the app without the keyring; they win over it.
 
 ```sh
 tg personal account show       # who this profile is logged in as, with the phone number
@@ -161,14 +161,14 @@ tg personal chats list    # profile "personal"
 
 ```sh
 tg work chats list        # profile "work"
-export TG_PROFILE=work    # or for a whole shell session
+export WCTG_PROFILE=work    # or for a whole shell session
 ```
 
 **The first word is the profile whenever it is not a command.** So a profile cannot be called `chats`:
 such a name is refused, with the reason. A name is letters, digits, dot, dash and underscore.
 
 Each profile has its own session, its own app, its own settings and its own list of allowed
-recipients. `TG_PROFILE_LOCK` pins a process to one profile, so an agent cannot pick one with fewer
+recipients. `WCTG_PROFILE_LOCK` pins a process to one profile, so an agent cannot pick one with fewer
 limits ([profiles](profiles.md)).
 
 ## Naming a chat

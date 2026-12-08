@@ -17,14 +17,14 @@ have=$(tg --version)
   { echo "the global tg is $have — update it first: pnpm add -g @wirecat/tg-cli@latest" >&2; exit 1; }
 
 dir=$(mktemp -d "${TMPDIR:-/tmp}/tg-setup-check.XXXXXX")
-export TG_CONFIG_DIR="$dir/config" TG_STATE_DIR="$dir/state" TG_CACHE_DIR="$dir/cache"
+export WCTG_CONFIG_DIR="$dir/config" WCTG_STATE_DIR="$dir/state" WCTG_CACHE_DIR="$dir/cache"
 export MESSAGING_STORE="$dir/messages.db"
-unset TG_API_ID TG_API_HASH TG_PROFILE
+unset WCTG_API_ID WCTG_API_HASH WCTG_PROFILE
 cleanup() {
   tg personal session end >/dev/null 2>&1 || echo "could not end the throwaway login — end it in Telegram → Settings → Devices" >&2
   (cd "$root" && node --input-type=module -e '
     import { keyringService, systemKeyring } from "@wirecat/cli-base"
-    systemKeyring.delete(keyringService("tg-cli", process.env.TG_CONFIG_DIR, true), "personal:api")
+    systemKeyring.delete(keyringService("tg-cli", process.env.WCTG_CONFIG_DIR, true), "personal:api")
   ') >/dev/null 2>&1 || true
   rm -rf "$dir"
 }

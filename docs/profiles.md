@@ -2,7 +2,7 @@
 
 A **profile** is a name for one login of `tg` on this computer: a Telegram account or a bot, with its
 own session and its own settings. `tg` never picks one for you: a command that uses an account
-names its profile as the first word (`tg personal chats list`) or through `TG_PROFILE`, every
+names its profile as the first word (`tg personal chats list`) or through `WCTG_PROFILE`, every
 time, even with only one account.
 
 Read this page when you want a second account, want your AI agent to have fewer rights than you, or
@@ -15,7 +15,7 @@ settings, and how to switch to a bot.
 |---|---|
 | Use two Telegram accounts on one computer | Log in once per profile: `tg work session start` |
 | Give your agent fewer rights than you have | A profile with its own [permissions](permissions.md) |
-| Keep an agent on that one profile | `TG_PROFILE_LOCK` ([profiles in login and sessions](sessions.md#profiles)) |
+| Keep an agent on that one profile | `WCTG_PROFILE_LOCK` ([profiles in login and sessions](sessions.md#profiles)) |
 | Run a Telegram bot next to your account | A bot profile: `tg support bot api get-me` |
 | See every profile on this computer | `tg session list` |
 

@@ -7,7 +7,7 @@ import { VERSION } from "./version.js"
 export const TG: AppIdentity = {
   command: "tg",
   appName: "tg-cli",
-  envPrefix: "TG",
+  envPrefix: "WCTG",
   description: "A personal Telegram account from the command line, for agents and scripts",
   version: VERSION,
   issues: "https://github.com/WireCatLabs/tg-cli/issues/new",

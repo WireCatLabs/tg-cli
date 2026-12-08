@@ -43,7 +43,7 @@ Change the pace in the config file, or for one shell with an environment variabl
 ```
 
 ```sh
-TG_REQUESTS_PER_MINUTE=30 tg personal messages sync "Book club"
+WCTG_REQUESTS_PER_MINUTE=30 tg personal messages sync "Book club"
 ```
 
 `0` turns the pace off. Do that only for a profile you can afford to have limited.

@@ -65,7 +65,7 @@ export const tg = async (argv: string[], environment: Partial<Environment> = {})
     streams,
     tty: false,
     keyring: memoryKeyring(),
-    env: { ...process.env, TG_API_ID: "1", TG_API_HASH: "h" },
+    env: { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h" },
     adapter: () => scripted(),
     ...environment,
   })

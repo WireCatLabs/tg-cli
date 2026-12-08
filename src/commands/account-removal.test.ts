@@ -32,9 +32,9 @@ const setup = () => {
   const root = mkdtempSync(join(tmpdir(), "tg-account-remove-"))
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    TG_CONFIG_DIR: join(root, "config"),
-    TG_STATE_DIR: join(root, "state"),
-    TG_CACHE_DIR: join(root, "cache"),
+    WCTG_CONFIG_DIR: join(root, "config"),
+    WCTG_STATE_DIR: join(root, "state"),
+    WCTG_CACHE_DIR: join(root, "cache"),
     MESSAGING_STORE: join(root, "m.db"),
   }
   mkdirSync(join(root, "config"), { recursive: true })

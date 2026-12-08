@@ -24,7 +24,7 @@ A short example file and a full one with every section, each part explained, are
 For each setting, the first of these that is set:
 
 1. an option on the command line (`--limit 50`, `--record`, `--timeout 30s`)
-2. an environment variable (`TG_PROFILE`, `TG_TIMEOUT`)
+2. an environment variable (`WCTG_PROFILE`, `WCTG_TIMEOUT`)
 3. the profile's own entry in the config file
 4. `defaults` in the config file, shared by every profile
 5. the built-in default
@@ -56,10 +56,10 @@ the file and whether it exists, and every setting with its value and **where tha
 settings as a bot command of that profile gets them. `--json` gives the same as one object, for a
 script.
 
-The list ends with `command_timeout_ms`: the limit on a whole command, from `--timeout` or `TG_TIMEOUT`.
+The list ends with `command_timeout_ms`: the limit on a whole command, from `--timeout` or `WCTG_TIMEOUT`.
 It is not a setting of the file; `timeout_ms` limits one request.
 
-When `TG_CONFIG_DIR`, `TG_STATE_DIR` or `TG_CACHE_DIR` is set, it says so on stderr, since that also
+When `WCTG_CONFIG_DIR`, `WCTG_STATE_DIR` or `WCTG_CACHE_DIR` is set, it says so on stderr, since that also
 changes which login is found ([where the login parts are kept](sessions.md#where-the-parts-are-kept)).
 
 ⚠ **It is not a health check.** It creates the starter configuration if absent, then reads files. It
@@ -93,7 +93,7 @@ creates it with `limit`, `keep_runs_for_days`, `sends_per_hour`, `update_check` 
 - `personal.defaults`, `personal.profiles.<name>`: only personal-account commands.
 - `bot.defaults`, `bot.profiles.<name>`: only `tg <name> bot …` commands.
 
-No setting picks a profile: the first word (`tg work …`) or `TG_PROFILE` names it. Without either, a
+No setting picks a profile: the first word (`tg work …`) or `WCTG_PROFILE` names it. Without either, a
 command that uses an account stops with exit code `2` and lists the profiles on this computer.
 
 | Setting | Default | What it does | Overridden for one run by |
@@ -117,18 +117,18 @@ command that uses an account stops with exit code `2` and lists the profiles on 
 | `runs_size_limit_mb` | `200` | the most the runs folder may hold; past it the oldest runs that worked go first | none |
 | `permissions` | everything allowed, except: deleting, ending sessions and a few other changes ask; reply rules may not send | what the profile may do, per command ([below](#what-a-profile-may-do)) | none; `--yes` and `--allow-dangerous` only answer `ask`, they never lift `deny` |
 | `sends_per_hour` | `30`; a bot has none until it is set in the `bot` section | the most sends in any hour ([the send guard](security.md#the-send-guard)) | none |
-| `requests_per_minute` | unset, which means `60` | requests a minute after a burst of 20, shared by every process of the profile; `0` turns it off ([limits and waits](limits.md)) | `TG_REQUESTS_PER_MINUTE` |
+| `requests_per_minute` | unset, which means `60` | requests a minute after a burst of 20, shared by every process of the profile; `0` turns it off ([limits and waits](limits.md)) | `WCTG_REQUESTS_PER_MINUTE` |
 | `transcribe_with` | `auto` | who turns voice into text: `auto` (Telegram, else a local model), `messenger` or `local` | `--local`, or `--model`, which implies it |
 | `speech_model` | none | which downloaded model `--local` uses (`tg personal models list kind:audio`) | `--model` |
-| `proxy` | none | the SOCKS5, HTTP `CONNECT` or MTProxy server to reach Telegram through ([below](#through-a-proxy)) | `TG_PROXY` |
+| `proxy` | none | the SOCKS5, HTTP `CONNECT` or MTProxy server to reach Telegram through ([below](#through-a-proxy)) | `WCTG_PROXY` |
 | `read_other_bots` | `false` | a bot only: whether `tg personal bot` may read what other bots on this machine kept — `true`, or a list of profile names ([bots](bot.md)) | none; `--all-bots` and `--bots` ask, the setting allows |
-| `update_check` | `true` | the daily "a newer version exists" line; only under `defaults` | none; `TG_NO_UPDATE_CHECK`, `NO_UPDATE_NOTIFIER` or `CI` turn it off |
+| `update_check` | `true` | the daily "a newer version exists" line; only under `defaults` | none; `WCTG_NO_UPDATE_CHECK`, `NO_UPDATE_NOTIFIER` or `CI` turn it off |
 | `skill_hint` | `true` | a line, at most once a day, for an agent whose copy of tg's skill is missing or older than tg; only under `defaults` | none |
 | `embedding_provider` | `local` | local model or `openai` | `--embedding-provider` |
 | `embedding_model` | provider default | embedding model | `--model` |
 | `embedding_base_url` | provider default | embedding API endpoint | `--base-url` |
 | `embedding_dims` | model default | integer 1–65,536 | `--dims` |
-| `models` | none | external models by purpose ([below](#models-by-purpose)) | `TG_MODELS_*` variables |
+| `models` | none | external models by purpose ([below](#models-by-purpose)) | `WCTG_MODELS_*` variables |
 | `search_stemmers.cyrillic`, `search_stemmers.latin` | `russian`, `english,spanish` | the word-stem languages for search in the whole store ([below](#search-languages)) | none |
 | `phone_countries` | `ru` | country codes, comma-separated, that read a phone number written without `+` (`es,ru`); the first that fits wins ([search](query-language.md)) | none |
 | `task_categories.<name>` | the built-in list | one category a task can take: a meaning, then trigger words ([tasks](groups.md#what-waits-on-you)) | none |
@@ -254,7 +254,7 @@ that a later command refuses.
 `search_stemmers.cyrillic` (`russian` or `none`) and `search_stemmers.latin` (`english`, `spanish`,
 both comma-separated — the default — or `none`) are kept in the shared local store, not in the
 settings file: one value for every profile and for both CLIs. So `--defaults`, `--personal` and
-`--bot` are not accepted with them, and a process under `TG_PROFILE_LOCK` cannot change them. `config unset` restores the built-in value. After a change,
+`--bot` are not accepted with them, and a process under `WCTG_PROFILE_LOCK` cannot change them. `config unset` restores the built-in value. After a change,
 rebuild the search index ([index maintenance](archive.md#repair-and-index-maintenance)).
 
 ## A typo is an error, not a default
@@ -298,7 +298,7 @@ URL without echo, or from a pipe, keeps the secret in the OS keyring — one per
 `config show`, `doctor` and the errors print it the same way. A URL with a secret on the command line
 is refused, because `ps` and your shell history would keep it.
 
-`TG_PROXY` takes the whole URL, secret included, and wins over the setting — for CI, or for one try.
+`WCTG_PROXY` takes the whole URL, secret included, and wins over the setting — for CI, or for one try.
 `config show` prints the setting from the file; `tg personal doctor` prints the proxy actually in use.
 `ALL_PROXY` and `HTTPS_PROXY` are not read: they are usually set for other tools, and a proxy is
 something you choose for this account.
@@ -312,19 +312,19 @@ uses its own proxy settings.
 
 | Variable | What it does |
 |---|---|
-| `TG_PROFILE` | the profile, when the first word does not name one |
-| `TG_PROFILE_LOCK` | pins the process to one profile; any other is refused ([profiles](sessions.md#profiles)) |
-| `TG_TIMEOUT` | the same as `--timeout`: `500ms`, `30s` or `2m` for the whole command |
-| `TG_REQUESTS_PER_MINUTE` | the same as `requests_per_minute`, and wins over it |
-| `TG_API_ID`, `TG_API_HASH` | the app, instead of the keyring — for CI; both or neither |
-| `TG_PROXY` | the proxy URL, password or secret included; wins over the `proxy` setting ([above](#through-a-proxy)) |
-| `TG_CONFIG_DIR`, `TG_STATE_DIR`, `TG_CACHE_DIR` | move the three directories — and the keyring entry with them |
+| `WCTG_PROFILE` | the profile, when the first word does not name one |
+| `WCTG_PROFILE_LOCK` | pins the process to one profile; any other is refused ([profiles](sessions.md#profiles)) |
+| `WCTG_TIMEOUT` | the same as `--timeout`: `500ms`, `30s` or `2m` for the whole command |
+| `WCTG_REQUESTS_PER_MINUTE` | the same as `requests_per_minute`, and wins over it |
+| `WCTG_API_ID`, `WCTG_API_HASH` | the app, instead of the keyring — for CI; both or neither |
+| `WCTG_PROXY` | the proxy URL, password or secret included; wins over the `proxy` setting ([above](#through-a-proxy)) |
+| `WCTG_CONFIG_DIR`, `WCTG_STATE_DIR`, `WCTG_CACHE_DIR` | move the three directories — and the keyring entry with them |
 | `MESSAGING_STORE` | the path of the local store file |
 | `WIRECAT_STATE_DIR` | the WireCat folder every CLI shares: the local store and the speech models |
-| `TG_NO_UPDATE_CHECK` | `1` turns off the daily "a newer version exists" line |
+| `WCTG_NO_UPDATE_CHECK` | `1` turns off the daily "a newer version exists" line |
 | `NO_COLOR` | no colour in the table view |
 | `XDG_RUNTIME_DIR` | on Linux, how the keyring is reached; cron and ssh often leave it out |
-| `TG_EMBEDDING_*`, `TG_MODELS_*` | model settings ([below](#model-environment-variables)) |
+| `WCTG_EMBEDDING_*`, `WCTG_MODELS_*` | model settings ([below](#model-environment-variables)) |
 
 ## A separate set of settings for a while
 
@@ -332,7 +332,7 @@ Point the three directories somewhere else, and `tg` has a fresh config, login a
 does not see your usual login, because the keyring entry moves with them:
 
 ```sh
-export TG_CONFIG_DIR=/tmp/tg-try/config TG_STATE_DIR=/tmp/tg-try/state TG_CACHE_DIR=/tmp/tg-try/cache
+export WCTG_CONFIG_DIR=/tmp/tg-try/config WCTG_STATE_DIR=/tmp/tg-try/state WCTG_CACHE_DIR=/tmp/tg-try/cache
 export MESSAGING_STORE=/tmp/tg-try/wirecat.db
 tg personal setup
 ```
@@ -386,7 +386,7 @@ An absent provider or `off` disables external model calls.
 | `models.<purpose>.model` | nonempty string, at most 200 characters | absent; an enabled provider needs an explicit model id |
 | `models.<purpose>.base_url` | HTTP(S) URL without credentials, query or fragment | provider endpoint |
 
-For each field, precedence is `TG_MODELS_<PURPOSE>_PROVIDER`, `_MODEL` or `_BASE_URL`,
+For each field, precedence is `WCTG_MODELS_<PURPOSE>_PROVIDER`, `_MODEL` or `_BASE_URL`,
 then the nearest configured purpose field, then environment and configuration fields under
 `models.default`. Hyphens in a purpose become underscores in its environment name. Credentials are not part of this object.
 
@@ -397,9 +397,9 @@ text of MCP searches. Keys are set with `models keys set openai|anthropic` and s
 
 ### Model environment variables
 
-`TG_EMBEDDING_PROVIDER`, `TG_EMBEDDING_MODEL`, `TG_EMBEDDING_BASE_URL` and `TG_EMBEDDING_DIMS`
+`WCTG_EMBEDDING_PROVIDER`, `WCTG_EMBEDDING_MODEL`, `WCTG_EMBEDDING_BASE_URL` and `WCTG_EMBEDDING_DIMS`
 win over the embedding settings in the file; command options win over them.
-`TG_MODELS_DEFAULT_PROVIDER`, `TG_MODELS_DEFAULT_MODEL` and `TG_MODELS_DEFAULT_BASE_URL`
+`WCTG_MODELS_DEFAULT_PROVIDER`, `WCTG_MODELS_DEFAULT_MODEL` and `WCTG_MODELS_DEFAULT_BASE_URL`
 supply common fields of `models`; replace `DEFAULT` with a purpose, such as `ANALYSIS`.
 An empty variable does not override a setting. Invalid values return `configuration_error`.
 

@@ -54,7 +54,7 @@ const tg = async (argv: string[], store: string, env: NodeJS.ProcessEnv = {}, st
     streams,
     tty: false,
     keyring: memoryKeyring(),
-    env: { ...process.env, MESSAGING_STORE: store, TG_API_ID: "1", TG_API_HASH: "h", ...env },
+    env: { ...process.env, MESSAGING_STORE: store, WCTG_API_ID: "1", WCTG_API_HASH: "h", ...env },
     adapter: () => telegram,
     system,
     stdin: Object.assign(Readable.from([stdin]), { isTTY: false }),
@@ -152,7 +152,7 @@ describe("the archive, from the store", () => {
         JSON.stringify({ data: input.map((_, index) => ({ index, embedding: [1, ...new Array(dims - 1).fill(0)] })) }),
       )
     })
-    const env = { TG_OPENAI_API_KEY: "sk-test", WIRECAT_STATE_DIR: mkdtempSync(join(tmpdir(), "models-")) }
+    const env = { WCTG_OPENAI_API_KEY: "sk-test", WIRECAT_STATE_DIR: mkdtempSync(join(tmpdir(), "models-")) }
     const server = ["--base-url", "http://127.0.0.1:11434/v1", "--model", "m", "--dims", "8"]
     try {
       const embedded = await tg(
@@ -451,7 +451,7 @@ describe("server", () => {
     const path = join(process.env.XDG_CONFIG_HOME ?? "", "systemd", "user", unit)
     expect(installed.answer).toMatchObject({ item: { unit, path } })
     expect(ran).toEqual([])
-    expect(readFileSync(path, "utf8")).toContain('Environment="TG_PROFILE=archive"')
+    expect(readFileSync(path, "utf8")).toContain('Environment="WCTG_PROFILE=archive"')
     expect(readFileSync(path, "utf8")).toContain("RestartPreventExitStatus=4")
 
     const logs = await tg(["archive", "server", "logs", "--limit", "2", "--json"], store)

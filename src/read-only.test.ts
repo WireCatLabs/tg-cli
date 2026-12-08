@@ -20,7 +20,7 @@ const READS = new Set([
   "newSendId",
   "close",
 ])
-const sandbox = process.env.TG_TEST_SANDBOX as string
+const sandbox = process.env.WCTG_TEST_SANDBOX as string
 
 const unreachable = async (): Promise<never> => {
   throw new Error("the lock lets no write reach the adapter")
@@ -51,7 +51,7 @@ const locked = async (argv: string[], env: NodeJS.ProcessEnv = {}) => {
     streams,
     tty: false,
     keyring: memoryKeyring(),
-    env: { ...process.env, TG_API_ID: "1", TG_API_HASH: "h", TG_BOT_TOKEN: "1:x", TG_READ_ONLY: "1", ...env },
+    env: { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h", WCTG_BOT_TOKEN: "1:x", WCTG_READ_ONLY: "1", ...env },
     adapter: () => {
       opened += 1
       return adapter
@@ -74,7 +74,7 @@ const seeded = (name: string, content = "kept") => {
   return path
 }
 
-describe("TG_READ_ONLY", () => {
+describe("WCTG_READ_ONLY", () => {
   it("**keeps the session**: session end neither logs out nor deletes the session files", async () => {
     const path = sessionFile("ro-end")
     mkdirSync(dirname(path), { recursive: true })
@@ -86,7 +86,7 @@ describe("TG_READ_ONLY", () => {
     expect(error).toMatchObject({
       code: "permission_error",
       reason: "access.denied",
-      message: expect.stringContaining("read-only (TG_READ_ONLY)"),
+      message: expect.stringContaining("read-only (WCTG_READ_ONLY)"),
     })
     expect(opened).toBe(0)
     expect(["", "-wal", "-shm"].every((suffix) => existsSync(`${path}${suffix}`))).toBe(true)

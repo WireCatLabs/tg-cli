@@ -9,15 +9,15 @@ const PNPM =
   "/home/a/.local/share/pnpm/store/v11/links/@wirecat/tg-cli/0.1.0/x/node_modules/@wirecat/tg-cli/dist/update.js"
 
 const setup = (latest: string | Error = "99.0.0") => {
-  const home = mkdtempSync(join(process.env.TG_TEST_SANDBOX as string, "update-"))
+  const home = mkdtempSync(join(process.env.WCTG_TEST_SANDBOX as string, "update-"))
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    TG_NO_UPDATE_CHECK: undefined,
+    WCTG_NO_UPDATE_CHECK: undefined,
     CI: undefined,
     NO_UPDATE_NOTIFIER: undefined,
     npm_config_update_notifier: undefined,
-    TG_STATE_DIR: join(home, "state"),
-    TG_CONFIG_DIR: join(home, "config"),
+    WCTG_STATE_DIR: join(home, "state"),
+    WCTG_CONFIG_DIR: join(home, "config"),
   }
   let asked = 0
   let now = 1_000_000
@@ -56,7 +56,7 @@ describe("the daily line about a newer version", () => {
     env.CI = "true"
     expect(await notice()).toBeUndefined()
     env.CI = undefined
-    env.TG_NO_UPDATE_CHECK = "1"
+    env.WCTG_NO_UPDATE_CHECK = "1"
     expect(await notice()).toBeUndefined()
     expect(asked()).toBe(0)
   })
@@ -82,9 +82,9 @@ describe("the daily line about a newer version", () => {
 
   it("stays off when the defaults say updateCheck: false", async () => {
     const { notice, env, asked } = setup()
-    mkdirSync(env.TG_CONFIG_DIR as string, { recursive: true })
+    mkdirSync(env.WCTG_CONFIG_DIR as string, { recursive: true })
     writeFileSync(
-      join(env.TG_CONFIG_DIR as string, "config.json"),
+      join(env.WCTG_CONFIG_DIR as string, "config.json"),
       JSON.stringify({ defaults: { update_check: false } }),
     )
     expect(await notice()).toBeUndefined()

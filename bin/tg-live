@@ -17,6 +17,6 @@ root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 main=$(CDPATH='' cd -- "$(git -C "$root" rev-parse --git-common-dir)/.." && pwd)
 [ -d "$main/.tg/state/sessions" ] || { echo "no logins in $main/.tg — run bin/tg session start there first" >&2; exit 1; }
 
-export TG_CONFIG_DIR="$main/.tg/config" TG_STATE_DIR="$main/.tg/state" TG_CACHE_DIR="$root/.tg/cache"
+export WCTG_CONFIG_DIR="$main/.tg/config" WCTG_STATE_DIR="$main/.tg/state" WCTG_CACHE_DIR="$root/.tg/cache"
 export MESSAGING_STORE="$root/.tg/messages.db"
 exec node "$root/dist/bin/tg.js" "$@"

@@ -60,7 +60,7 @@ const tg = async (argv: string[], extra: Partial<Environment> = {}) => {
 
 freshHomeEachTest()
 beforeEach(() => {
-  env = { ...process.env, TG_API_ID: "1", TG_API_HASH: "synthetic" }
+  env = { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "synthetic" }
   keyring = memoryKeyring()
   opened = []
   methods = []
@@ -118,8 +118,8 @@ describe("tg bot messages sync", () => {
   })
 
   it("uses the same profile's app credentials and personal newest, never another profile's, closing that session", async () => {
-    delete env.TG_API_ID
-    delete env.TG_API_HASH
+    delete env.WCTG_API_ID
+    delete env.WCTG_API_HASH
     apiCredentials({ profile: "sales", env, keyring }).write({ id: 1, hash: "synthetic" })
     const personalClose = vi.fn(async () => {})
     const personalHistory = vi.fn(async () => ({
@@ -170,8 +170,8 @@ describe("tg bot messages sync", () => {
   })
 
   it("needs app credentials only for fetching, and preserves bot-profile credentials when present", async () => {
-    delete env.TG_API_ID
-    delete env.TG_API_HASH
+    delete env.WCTG_API_ID
+    delete env.WCTG_API_HASH
     expect((await tg(["sales", "bot", "auth", "show", "--json"])).code).toBe(0)
     expect(opened).toEqual([])
     expect((await tg(["sales", "bot", "messages", "sync", CHAT, "--json"])).code).toBe(4)

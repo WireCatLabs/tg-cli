@@ -44,7 +44,7 @@ tg personal doctor
 ```
 
 It connects to nothing and shows what every command depends on: the version and the runtime, the
-config file, the session and the app credentials and whether a `TG_*_DIR` variable moved them, the
+config file, the session and the app credentials and whether a `WCTG_*_DIR` variable moved them, the
 local store, the journal of sends and the recorded runs. **It answers even when everything else is
 broken** — that is when you run it. A profile with no session is a line in the answer, not an error:
 the exit code stays `0`. It never prints the session or the app hash, only whether they exist.
@@ -87,12 +87,12 @@ npx keeps what it downloaded. Ask for the newest: `npx @wirecat/tg-cli@latest`.
 ### "name a profile: `tg <profile> …` — profiles here: …"
 
 Exit code `2`. The command uses an account, and nothing named the profile: no first word, no
-`TG_PROFILE`. `tg` never picks one, even when only one exists.
+`WCTG_PROFILE`. `tg` never picks one, even when only one exists.
 The message lists the profiles on this computer; put one in front of the command:
 
 ```sh
 tg personal chats list         # the profile named in the message
-export TG_PROFILE=personal     # or for the whole shell session
+export WCTG_PROFILE=personal     # or for the whole shell session
 ```
 
 On a computer with no profile yet, the message says to run `tg personal setup`; any name works in
@@ -101,16 +101,16 @@ place of `personal`.
 ### "no session for profile "personal" — run `tg personal setup` in a local terminal"
 
 Exit code `4`. This profile has never logged in on this machine, or it logged out. Check which
-profile you meant: the first word of the command, or `TG_PROFILE` ([profiles](sessions.md#profiles)).
+profile you meant: the first word of the command, or `WCTG_PROFILE` ([profiles](sessions.md#profiles)).
 
 ```sh
 tg personal setup           # guided first run
 tg work chats list          # or name the profile you logged in to
 ```
 
-If you are sure you logged in, check whether `TG_CONFIG_DIR`, `TG_STATE_DIR` or `TG_CACHE_DIR` is set
+If you are sure you logged in, check whether `WCTG_CONFIG_DIR`, `WCTG_STATE_DIR` or `WCTG_CACHE_DIR` is set
 now but was not then, or the other way round — in another terminal, say. They move the login.
-`tg config show` says when one is set; `env | grep TG_` shows them all.
+`tg config show` says when one is set; `env | grep WCTG_` shows them all.
 
 For a first run without app keys, the error names `tg personal setup` (or `tg work setup` for a work
 profile). Read `tg setup --help` for login choices. Agents can read `tg skill show` before login.
@@ -158,8 +158,8 @@ browser, and you paste the app id and hash ([the app from my.telegram.org](sessi
 
 ### The answer comes from the wrong profile
 
-`tg config show` names the profile and where it came from. `TG_PROFILE` in your environment picks
-one; `TG_PROFILE_LOCK` refuses every other. A typo in a command name is read as a profile
+`tg config show` names the profile and where it came from. `WCTG_PROFILE` in your environment picks
+one; `WCTG_PROFILE_LOCK` refuses every other. A typo in a command name is read as a profile
 ([below](#unknown-command-)).
 
 ### "unknown command '…'"
@@ -204,7 +204,7 @@ must be at least a minute from now and at most a year.
 
 ### "--timeout takes a duration with a unit — 500ms, 30s, 2m, 4h or 1d"
 
-Exit code `2`. `--timeout` and `TG_TIMEOUT` take a number with `ms`, `s`, `m`, `h` or `d`; a bare
+Exit code `2`. `--timeout` and `WCTG_TIMEOUT` take a number with `ms`, `s`, `m`, `h` or `d`; a bare
 number is refused.
 
 ### "--all and --page ask for different things; use one or the other"
@@ -332,7 +332,7 @@ not leave. `tg` stops at the first failed connection instead of waiting for the 
   with `tg personal config set proxy -`.
 - **refused the tunnel (HTTP 403 or 502)** — the proxy will not, or cannot, reach Telegram.
 
-`tg personal doctor` names the proxy in use, where it came from (`TG_PROXY` or the settings) and whether the
+`tg personal doctor` names the proxy in use, where it came from (`WCTG_PROXY` or the settings) and whether the
 Bot API goes through it. To try without it, `tg personal config unset proxy`. An MTProxy with a wrong secret
 usually looks like a hang rather than a refusal: bound it with `--timeout 30s`.
 
