@@ -3,6 +3,14 @@
 Notable changes to `@wirecat/tg-cli`. One section per version, newest first; versions follow
 [semantic versioning](https://semver.org), so before `1.0.0` the command interface may still change.
 
+## 0.144.9 — 08.12.2026
+
+### Fixed
+
+- **embeddinggemma-gpu is the default search model.** After `models download embeddinggemma-gpu`, a store moves to it
+  one part per sync, and tg no longer adds vectors of the old model to a store that wcat already moved. From
+  cli-core 3.17.4.
+
 ## 0.144.8 — 08.12.2026
 
 ### Added
