@@ -379,6 +379,12 @@ describe("tg <profile> import", () => {
     expect((await stored(env.MESSAGING_STORE, "777")).chat).toBeUndefined()
   })
 
+  it("gives a full archive an hour, not a long command's 5 minutes", async () => {
+    const { tg } = setUp()
+    const help = await tg(["personal", "import", "--help"])
+    expect(help.stdout).toContain("Its limit is --timeout, else 60 min")
+  })
+
   it("names the profiles there are when the one asked for does not exist", async () => {
     const { root, tg } = setUp()
     expect((await tg(["personal", "messages", "list", SUPERGROUP, "--json"])).code).toBe(0)
