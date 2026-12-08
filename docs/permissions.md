@@ -20,7 +20,7 @@ Start with reading, and allow changes only when you need them.
 | Level | What happens |
 |---|---|
 | `deny` | The action is refused, including reading. |
-| `readonly` | Reading works; changes are refused. |
+| `readonly` | Reading works, and so does what changes only this computer (downloads, exports, transcription, tags, tasks, saved searches). Changes on Telegram are refused. |
 | `ask` | A change asks first in the terminal. Over MCP it runs without asking. |
 | `allow` | The action can run without another question. |
 
@@ -68,7 +68,8 @@ Add `--permission messages.send=deny` to the server startup command to refuse se
 process. Saved settings stay the same. The flag only tightens: an override that would loosen the
 profile's level is refused at startup. Over MCP, a change set to `ask` runs without asking you: nobody is at a
 terminal to answer, and the server shows no form. Only the agent app may still ask, if you leave its write tool
-unapproved there. Use `deny` or `readonly` to refuse changes. [Browser setup](remote.md) explains the full connection.
+unapproved there. Use `readonly` to refuse changes on Telegram, or `deny` to refuse the action entirely. Over MCP
+a `readonly` profile still downloads, transcribes, tags and keeps tasks through `tg_read`. [Browser setup](remote.md) explains the full connection.
 
 ## Let an agent change its own limits
 

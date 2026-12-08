@@ -24,13 +24,17 @@ interface Counts {
   messages: { new: number; unchanged: number }
 }
 
-/** The same gate as cli-core's `store import`: `ask` by default, so an unattended run needs --yes. */
+/**
+ * `ask` by default, so an unattended run needs --yes. Unlike cli-core's `store import`, this one only adds to the
+ * store, so `readonly` lets it run as `ask` does: readonly stops only a change of the source (cli-core 3.18.0).
+ */
 const refuseUnpermitted = (context: MessengerContext, yes: boolean) => {
   const { settings } = context
   const { level, key } = levelFor(settings.permissions, PERMISSION)
-  if (level === "allow" || (level === "ask" && (yes || context.agent))) return
+  const confirms = level === "ask" || level === "readonly"
+  if (level === "allow" || (confirms && (yes || context.agent))) return
   const source = `permissions.${key} is ${level}, from the ${settings.permissionSources[key ?? ""] ?? "default"}`
-  if (level === "ask")
+  if (confirms)
     throw new CliError(
       "confirmation_required",
       `import writes into profile ${settings.profile}'s store (${source}) — ` +

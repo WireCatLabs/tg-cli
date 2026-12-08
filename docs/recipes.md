@@ -80,7 +80,8 @@ tg personal recipients add "Book club"  # and only to the chats on this list
 `readonly` on one resource does not cover the others: `messages` alone still lets the agent react,
 vote or change chats. That is why the loop sets each resource. A more precise key, such as
 `permissions.messages.send: allow`, wins over its resource: remove such keys if the profile must only
-read.
+read. `readonly` still lets the agent download files, transcribe, tag and keep tasks: these change only this
+computer. Use `deny` on a key to stop them too.
 
 `permissions` limits your own commands too, until you change it back:
 `tg personal config unset permissions.messages`. To limit only the agent, give it a profile of its own. Every

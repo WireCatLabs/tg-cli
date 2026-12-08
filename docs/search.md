@@ -621,7 +621,7 @@ bounds. A repeat repairs the remaining gaps and never deletes a message because 
 it. Pages where several messages share one timestamp stay pending. `--background` runs it as a job that
 `store jobs show`, `store jobs list` and `store jobs cancel` follow. Repair needs the `store.gaps.repair`
 write permission and permission to read messages. Over MCP the same commands are found through
-`tg_tools_search` and run through `tg_read` or `tg_write`; jobs belong to one profile.
+`tg_tools_search` and run through `tg_read`, as they change only this computer; jobs belong to one profile.
 
 **Prepare topic search while you fetch.** `tg personal messages sync <chat> --catch-up` builds that chat's
 conversations and computes its local vectors right after fetching, for
