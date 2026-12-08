@@ -3624,7 +3624,7 @@ tg import <path> [options]
 |---|---|
 | `--dry-run` | count what would be added and skipped; change nothing. |
 
-**Example:** `tg personal import ~/Downloads/Telegram/result.json --yes`
+**Example:** `tg personal import ~/Downloads/Telegram/result.json --yes`, `tg personal import ~/Downloads/Telegram/result.json --yes --timeout 30m`
 
 ## `tg conversations`
 

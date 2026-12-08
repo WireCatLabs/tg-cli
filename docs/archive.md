@@ -346,8 +346,10 @@ What happens to the data:
   An export without either (one chat's export, or a full one without "Account information") cannot be checked, so
   import it only into the profile that made it.
 - **Size:** any. tg reads the file twice as a stream, first to check it and then to import it, so memory stays flat
-  however big the export is. A long import says how far it got every 10 seconds (`--quiet` hides it). A file that is
-  cut short or is not valid JSON is refused before anything is written.
+  however big the export is. A long import says how far it got every 10 seconds (`--quiet` hides it). A full archive
+  can take longer than the 5 minutes a long command gets by default: add `--timeout 30m`. An import that stops early
+  keeps what it saved, and running it again goes on from there. A file that is cut short or is not valid JSON is
+  refused before anything is written.
 
 ## Answering without connecting: `--offline`
 
