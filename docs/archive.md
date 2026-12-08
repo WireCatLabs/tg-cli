@@ -345,8 +345,11 @@ What happens to the data:
 - **The account check:** tg refuses an export whose account information or Saved Messages belong to another account.
   An export without either (one chat's export, or a full one without "Account information") cannot be checked, so
   import it only into the profile that made it.
-- **Size:** tg reads the file in one piece, up to 256 MB. For a bigger export, export the large chats one at a time,
-  or a shorter date range, and import each file.
+- **Size:** any. tg reads the file twice as a stream, first to check it and then to import it, so memory stays flat
+  however big the export is. A long import says how far it got every 10 seconds (`--quiet` hides it). A full archive
+  can take longer than the 5 minutes a long command gets by default: add `--timeout 30m`. An import that stops early
+  keeps what it saved, and running it again goes on from there. A file that is cut short or is not valid JSON is
+  refused before anything is written.
 
 ## Answering without connecting: `--offline`
 

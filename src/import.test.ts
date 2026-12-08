@@ -304,6 +304,81 @@ describe("tg <profile> import", () => {
     expect(theirs.stderr).toContain("Saved Messages are account 2's")
   })
 
+  it("streams a big export: text split across read chunks stays whole, contacts are not chats", async () => {
+    const { root, env, tg, imported } = setUp()
+    expect((await tg(["personal", "messages", "list", SUPERGROUP, "--json"])).code).toBe(0)
+    const text = (n: number) => `привет ${n} 🚀👍🏽 café`
+    const busy = Array.from({ length: 3000 }, (_, index) => ({
+      id: index + 1,
+      type: "message",
+      date_unixtime: String(1790000000 + index),
+      from: "Ana",
+      from_id: "user777",
+      text: text(index + 1),
+    }))
+    const channelDirect = [
+      { id: 1, type: "message", date_unixtime: "1790000000", from: "Owner", from_id: `user${OWNER}`, text: "hola" },
+      { id: 2, type: "message", date_unixtime: "1790000060", from: "Shop", from_id: "channel4242", text: "¡gracias!" },
+    ]
+    const big = {
+      about: "Here is the data you requested.",
+      contacts: { about: "contacts", list: [{ first_name: "Ana", last_name: "", phone_number: "+00", user_id: 777 }] },
+      chats: {
+        about: "chats",
+        list: [
+          { name: "Busy group", type: "private_group", id: 888, messages: busy },
+          { name: "Shop", type: "personal_chat", id: 4242, messages: channelDirect },
+        ],
+      },
+      // After the chats: the account is checked once the whole file is read, before anything is written.
+      personal_information: { user_id: Number(OWNER) },
+    }
+    const path = write(root, "result.json", big)
+    expect(await imported(["personal", "import", path, "--yes", "--json"])).toMatchObject({
+      chats: { new: 2, known: 0 },
+      messages: { new: 3002, unchanged: 0 },
+    })
+    const store = await openStore({ path: env.MESSAGING_STORE })
+    try {
+      expect(await store.messages.countMessages(key, "-888")).toBe(3000)
+      const page = await store.messages.messages(key, "-888", { limit: 3000 })
+      expect(page.items.map((one) => one.text).sort()).toEqual(busy.map((one) => one.text).sort())
+      const group = (await store.chats.chats(key, { limit: 50 })).items.find((one) => one.id === "-888")
+      expect(group?.lastMessageAt).toBe(new Date((1790000000 + 2999) * 1000).toISOString())
+    } finally {
+      await store.close()
+    }
+    expect((await stored(env.MESSAGING_STORE, "-1000000004242")).messages.map((one) => one.text)).toEqual([
+      "hola",
+      "¡gracias!",
+    ])
+    expect((await stored(env.MESSAGING_STORE, "4242")).chat).toBeUndefined()
+
+    const other = write(root, "other.json", { ...big, personal_information: { user_id: 2 } })
+    const refused = await tg(["personal", "import", other, "--yes", "--json"])
+    expect(refused.stderr).toContain("exported by Telegram account 2")
+  })
+
+  it("refuses a file cut short or broken before it writes anything", async () => {
+    const { root, env, tg } = setUp()
+    expect((await tg(["personal", "messages", "list", SUPERGROUP, "--json"])).code).toBe(0)
+    const whole = JSON.stringify(desktopExport)
+    const cut = join(root, "cut.json")
+    writeFileSync(cut, whole.slice(0, whole.length - 40))
+    const short = await tg(["personal", "import", cut, "--yes", "--json"])
+    expect(JSON.parse(short.stderr).error).toMatchObject({
+      code: "validation_error",
+      message: expect.stringMatching(/ends at byte \d+ before its JSON does/),
+    })
+    const broken = join(root, "broken.json")
+    writeFileSync(broken, whole.replace('"release notes"', '"release notes" oops'))
+    const invalid = await tg(["personal", "import", broken, "--yes", "--json"])
+    const { message } = JSON.parse(invalid.stderr).error
+    expect(message).toMatch(/not valid JSON \(broken at byte \d+ of \d+\)/)
+    expect(message).not.toContain("oops")
+    expect((await stored(env.MESSAGING_STORE, "777")).chat).toBeUndefined()
+  })
+
   it("names the profiles there are when the one asked for does not exist", async () => {
     const { root, tg } = setUp()
     expect((await tg(["personal", "messages", "list", SUPERGROUP, "--json"])).code).toBe(0)
