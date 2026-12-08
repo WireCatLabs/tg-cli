@@ -141,7 +141,17 @@ export const importCommand = (): Command =>
           async (store, account) => {
             if (!dryRun) refuseUnpermitted(context, yes)
             const { readDesktopExport } = await import("../telegram/desktop-export.js")
-            const exported = await readDesktopExport(path, account.account, (line) => context.renderer.note(line))
+            // The deadline's own error does not say how to go on, so a long import says it once, while it runs.
+            let told = false
+            const say = (line: string) => {
+              context.renderer.note(
+                told
+                  ? line
+                  : `${line} — if it stops at its time limit, run it again (what it saved is kept) or add --timeout 30m`,
+              )
+              told = true
+            }
+            const exported = await readDesktopExport(path, account.account, say)
             const counts: Counts = { chats: { new: 0, known: 0, left: 0 }, messages: { new: 0, unchanged: 0 } }
             const named = knownNames(store, account.provider)
             let chat: ImportedChat | undefined
