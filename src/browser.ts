@@ -8,7 +8,7 @@ export const openInBrowser = (url: string, platform: NodeJS.Platform = process.p
   const [command, ...args] =
     platform === "darwin" ? ["open", url] : platform === "win32" ? ["cmd", "/c", "start", "", url] : ["xdg-open", url]
   try {
-    const child = spawn(command ?? "xdg-open", args, { detached: true, stdio: "ignore" })
+    const child = spawn(command ?? "xdg-open", args, { detached: true, stdio: "ignore", windowsHide: true })
     child.on("error", () => {})
     child.unref()
     return true
