@@ -106,8 +106,8 @@ Ask in plain words. The agent picks the commands.
 - **ChatGPT or Claude in the browser** reach it through your own tunnel, after a login with a one-time code.
 
 ```sh
-tg personal mcp add claude-code --allow-writes   # or: codex
-tg personal mcp config                           # the entry for Claude Desktop, Cursor and others
+tg personal mcp add claude-code   # or: codex
+tg personal mcp config            # the entry for Claude Desktop, Cursor and others
 ```
 
 More: [agents and MCP](https://wirecat.dev/en/docs/tg/mcp) · [from the browser](https://wirecat.dev/en/docs/tg/remote) ·

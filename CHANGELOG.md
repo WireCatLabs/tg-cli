@@ -3,6 +3,26 @@
 Notable changes to `@wirecat/tg-cli`. One section per version, newest first; versions follow
 [semantic versioning](https://semver.org), so before `1.0.0` the command interface may still change.
 
+## 0.147.0 — 09.12.2026
+
+### Changed — may break callers
+
+- **`mcp add` installs a profile that may write without `--allow-writes`** (cli-core 3.20.0). It no longer refuses
+  such a profile: it installs the server and says on stderr how many tools may write and how to turn writes off
+  (`tg config set writes off`). `--allow-writes` is still accepted and does nothing. A script that counted on the
+  refusal checks `potential_writes` in the answer instead.
+
+### Fixed
+
+- **A busy computer no longer drops a lane of `search all`** (cli-core 3.20.1). Each word lane stopped after 2 s of
+  clock time, so under load the same query found less. A lane now runs until the command's deadline, and a search
+  past it ends with the timeout error and its hint.
+- **`conversations rebuild` no longer reads every message on each run** to find the few without a vector (cli-core
+  3.20.1). A run reads only new messages and messages with edited text; once a day it checks every message, so a
+  renamed chat or sender is embedded again within a day.
+- **Saving vectors no longer holds the store's write lock for seconds** (cli-core 3.20.0), so another command waiting
+  for the store gets in while `conversations rebuild` embeds.
+
 ## 0.146.1 — 09.12.2026
 
 ### Fixed
