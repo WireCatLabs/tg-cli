@@ -3,6 +3,14 @@
 Notable changes to `@wirecat/tg-cli`. One section per version, newest first; versions follow
 [semantic versioning](https://semver.org), so before `1.0.0` the command interface may still change.
 
+## 0.147.1 — 09.12.2026
+
+### Fixed
+
+- **`tg search all` no longer runs up to a minute past its deadline** (cli-core 3.20.2). Each word lane gets the
+  smaller of 60 s and the time left before the command's deadline, less a second to answer. A lane with no time left
+  is not read and is named in `# missing`.
+
 ## 0.147.0 — 09.12.2026
 
 ### Changed — may break callers
