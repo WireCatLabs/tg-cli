@@ -77,6 +77,9 @@ How it compares with other Telegram tools: [the comparison](https://wirecat.dev/
 
 ## Quick start
 
+In [WireCat Desktop](https://wirecat.dev/en/download), add Telegram from the tool list. The first time it asks for your
+phone number and the code Telegram sends, then shows a QR code to scan in Telegram. Or in a terminal:
+
 ```sh
 pnpm add -g @wirecat/tg-cli       # or: npm install -g @wirecat/tg-cli
 tg personal setup                 # register your Telegram app, log in by QR code, install the agent skill
@@ -87,7 +90,7 @@ It takes about five minutes. `personal` is a name you choose for this account. Y
 `tg personal setup` registers your own Telegram app at [my.telegram.org](https://my.telegram.org/apps), logs in by QR
 code and installs the skill for Claude Code, Codex and Gemini CLI.
 
-You need Node.js 22.19+ or 24+, or Bun. Try it without installing: `npx @wirecat/tg-cli --help`.
+You need Node.js 22.19 or a later 22.x, or Node.js 24 or later, or Bun. Try it without installing: `npx @wirecat/tg-cli --help`.
 
 More: [installation](https://wirecat.dev/en/docs/tg/installation), with Windows and pnpm.
 
