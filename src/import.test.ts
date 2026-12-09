@@ -263,6 +263,11 @@ describe("tg <profile> import", () => {
     try {
       const ana = await store.people.personOf({ provider: "telegram", id: "777" })
       expect(ana?.identities.find((one) => one.id === "777")?.name).toBe("Ana")
+      // A personal chat is named by its partner's user id and records no members, as a sync saves it.
+      const contacts = await store.people.contacts(key, { order: "recent", limit: 10 })
+      expect(contacts.items.map(({ id, lastMessagedAt }) => [id, lastMessagedAt])).toEqual([
+        ["777", "2026-09-25T09:00:00.000Z"],
+      ])
     } finally {
       await store.close()
     }
