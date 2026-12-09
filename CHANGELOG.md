@@ -3,6 +3,15 @@
 Notable changes to `@wirecat/tg-cli`. One section per version, newest first; versions follow
 [semantic versioning](https://semver.org), so before `1.0.0` the command interface may still change.
 
+## 0.146.1 — 09.12.2026
+
+### Fixed
+
+- **`serve` no longer keeps a CPU core busy** (cli-core 3.19.2). Its upkeep rescanned the words of every source for
+  typo correction every 2 seconds, and on a large store the scan never finished, so `serve` used 92 to 100% of a core
+  all the time. The scan now picks up where it stopped and runs again only when new words arrive. Restart a running
+  `serve` after the upgrade.
+
 ## 0.146.0 — 09.12.2026
 
 ### Changed — may break callers
