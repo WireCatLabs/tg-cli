@@ -273,6 +273,54 @@ describe("tg <profile> import", () => {
     }
   })
 
+  it("marks bot and verification-code chats so their contacts are found as a bot and a service", async () => {
+    const { root, env, tg, imported } = setUp()
+    expect((await tg(["personal", "messages", "list", SUPERGROUP, "--json"])).code).toBe(0)
+    const said = (id: number, from: string, fromId: string) => ({
+      id,
+      type: "message",
+      date: "2026-09-25T09:00:00",
+      date_unixtime: "1790326800",
+      from,
+      from_id: fromId,
+      text: "synthetic",
+      text_entities: [{ type: "plain", text: "synthetic" }],
+    })
+    const [, ana] = desktopExport.chats.list
+    const withServices = {
+      ...desktopExport,
+      chats: {
+        ...desktopExport.chats,
+        list: [
+          ana,
+          { name: "BotFather", type: "bot_chat", id: 93372553, messages: [said(1, "BotFather", "user93372553")] },
+          // Replies holds other people's messages: Ana writing there must stay a person.
+          { name: "Replies", type: "replies", id: 1271266957, messages: [said(2, "Ana", "user777")] },
+          {
+            name: "Verification Codes",
+            type: "verification_codes",
+            id: 489000,
+            messages: [said(3, "Codes", "user489000")],
+          },
+          { name: "Telegram", type: "personal_chat", id: 777000, messages: [said(4, "Telegram", "user777000")] },
+        ],
+      },
+    }
+
+    await imported(["personal", "import", write(root, "result.json", withServices), "--yes", "--json"])
+
+    const store = await openStore({ path: env.MESSAGING_STORE })
+    try {
+      const kind = async (filter: { kind: "person" | "bot" | "service" }) =>
+        (await store.people.contacts(key, { order: "name", limit: 10, ...filter })).items.map(({ id }) => id)
+      expect(await kind({ kind: "person" })).toEqual(["777"])
+      expect(await kind({ kind: "bot" })).toEqual(["93372553"])
+      expect(await kind({ kind: "service" })).toEqual(["489000", "777000"])
+    } finally {
+      await store.close()
+    }
+  })
+
   it("imports one chat's export, which has no chat list", async () => {
     const { root, tg, imported } = setUp()
     expect((await tg(["personal", "messages", "list", SUPERGROUP, "--json"])).code).toBe(0)

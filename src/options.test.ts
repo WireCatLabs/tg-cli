@@ -271,7 +271,6 @@ describe("contacts list", () => {
       hasMore: false,
     }),
   })
-  // A store that kept a private chat lists its partner from there, so these read the messenger with an empty store.
   let home: ReturnType<typeof env>
   beforeEach(() => {
     home = env(freshHome())
@@ -296,6 +295,20 @@ describe("contacts list", () => {
     })
     expect(await names("--limit", "1", "--page", "2")).toEqual(["Ana"])
     expect(await names("--limit", "1", "--all")).toEqual(["Zoe", "Ana"])
+  })
+
+  it("still lists every dialog after one private chat was read into the store", async () => {
+    const zoe = scripted({
+      chats: people.chats,
+      history: async () => ({
+        items: [message("1", { chatId: "7", senderId: "7", senderName: "Zoe" })],
+        hasMore: false,
+      }),
+    })
+    const read = await tg(["messages", "list", "7", "--json"], { adapter: () => zoe, env: home })
+    expect(read.code, read.stderr.join("")).toBe(0)
+
+    expect(await names()).toEqual(["Zoe", "Ana"])
   })
 })
 

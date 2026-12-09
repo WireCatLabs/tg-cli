@@ -144,12 +144,15 @@ const kindOf = (peer: Peer): ChatKind => {
 
 // Telegram's own bot that makes bots: every token it hands out is in this chat.
 export const BOTFATHER = 93372553
+// Telegram's service notifications (login codes, security alerts): a user to the API, never a person.
+export const SERVICE_NOTIFICATIONS = 777000
 
 /** A chat as a peer alone describes it — no unread count or last message, which only a dialog carries. */
 export const peerToChat = (peer: Peer, extra: Record<string, unknown> = {}): Chat => {
   // `null` for a flag that is off or a name that is gone: the store keeps a key that is left out.
   const metadata = compact({
     isBot: peer.type === "user" ? peer.isBot || null : undefined,
+    peerKind: peer.id === SERVICE_NOTIFICATIONS ? "service" : undefined,
     isForum: peer.type === "chat" ? peer.isForum || null : undefined,
     chatType: peer.type === "chat" ? peer.chatType : undefined,
     username: peer.username ?? null,

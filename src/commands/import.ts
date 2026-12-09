@@ -89,6 +89,7 @@ const openChat = async (
         // A chat the account still had stays as a sync would make it; a later full chat list marks it if it is gone.
         ...(chat.left ? { membershipState: "left" as const } : {}),
         ...(chat.searchable === false ? { searchable: false as const } : {}),
+        ...(chat.providerMetadata ? { providerMetadata: chat.providerMetadata } : {}),
       },
     ])
   return known

@@ -4,7 +4,7 @@ import { JSONParser, type ParsedElementInfo } from "@streamparser/json"
 import { CliError } from "@wirecat/cli-base"
 import type { Attachment, ChatKind, Message, QuotedMessage } from "@wirecat/cli-core"
 import * as v from "valibot"
-import { BOTFATHER } from "./map.js"
+import { BOTFATHER, SERVICE_NOTIFICATIONS } from "./map.js"
 import { getMarkedPeerId } from "./mtcute.js"
 
 /**
@@ -83,6 +83,7 @@ export interface ImportedChat {
   /** Listed under `left_chats`: the account was no longer in it when the export was made. */
   left: boolean
   searchable?: false
+  providerMetadata?: { isBot: true } | { peerKind: "service" }
   /** The newest of the messages that are imported, so the chat can be saved before them. */
   lastMessageAt: string | null
 }
@@ -104,12 +105,16 @@ const PROGRESS_MS = 10_000
 
 type PeerType = "user" | "chat" | "channel"
 
-const CHAT_TYPES: Record<string, { peer: PeerType; kind: ChatKind }> = {
+// The marks a sync gives a bot's or a service account's dialog, so `kind:` tells their contacts from people.
+const CHAT_TYPES: Record<
+  string,
+  { peer: PeerType; kind: ChatKind; providerMetadata?: ImportedChat["providerMetadata"] }
+> = {
   personal_chat: { peer: "user", kind: "dialog" },
-  bot_chat: { peer: "user", kind: "dialog" },
+  bot_chat: { peer: "user", kind: "dialog", providerMetadata: { isBot: true } },
   saved_messages: { peer: "user", kind: "saved" },
-  replies: { peer: "user", kind: "dialog" },
-  verification_codes: { peer: "user", kind: "dialog" },
+  replies: { peer: "user", kind: "dialog", providerMetadata: { peerKind: "service" } },
+  verification_codes: { peer: "user", kind: "dialog", providerMetadata: { peerKind: "service" } },
   private_group: { peer: "chat", kind: "group" },
   private_supergroup: { peer: "channel", kind: "group" },
   public_supergroup: { peer: "channel", kind: "group" },
@@ -468,6 +473,11 @@ export const readDesktopExport = async (
       kind: type.kind,
       left,
       ...(chat.id === BOTFATHER && type.peer === "user" ? { searchable: false as const } : {}),
+      ...(chat.id === SERVICE_NOTIFICATIONS && type.peer === "user"
+        ? { providerMetadata: { peerKind: "service" as const } }
+        : type.providerMetadata
+          ? { providerMetadata: type.providerMetadata }
+          : {}),
       lastMessageAt: seen.newest,
     })
   }

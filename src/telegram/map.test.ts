@@ -251,6 +251,13 @@ describe("a chat", () => {
     expect(peerToChat(peer({ type: "user", isBot: true }))).not.toHaveProperty("searchable")
   })
 
+  it("marks Telegram's service notifications a service chat, so its contact is not a person", () => {
+    expect(peerToChat(peer({ type: "user", id: 777000, isBot: false })).providerMetadata).toMatchObject({
+      peerKind: "service",
+    })
+    expect(peerToChat(peer({ type: "user", isBot: false })).providerMetadata).not.toHaveProperty("peerKind")
+  })
+
   it("sends null for a flag that is off and a username that is gone, so the store clears them", () => {
     expect(peerToChat(peer({ type: "user", isSelf: false, isBot: false }))).toMatchObject({
       providerMetadata: { isBot: null, username: null },
