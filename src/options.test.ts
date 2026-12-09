@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { CliError } from "@wirecat/cli-base"
 import type { MessageEvent } from "@wirecat/cli-core"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { NO_RESTART_ON } from "./program.js"
 import { freshHome } from "./testing/fresh-home.js"
 import { chat, dialog, message, scripted, tg } from "./testing/scripted.js"
@@ -271,19 +271,24 @@ describe("contacts list", () => {
       hasMore: false,
     }),
   })
+  // A store that kept a private chat lists its partner from there, so these read the messenger with an empty store.
+  let home: ReturnType<typeof env>
+  beforeEach(() => {
+    home = env(freshHome())
+  })
   const names = async (...options: string[]) => {
-    const { stdout } = await tg(["contacts", "list", "--json", ...options], { adapter: () => people })
+    const { stdout } = await tg(["contacts", "list", "--json", ...options], { adapter: () => people, env: home })
     return json(stdout).items.map((person: { name: string }) => person.name)
   }
 
   it("lists the people of one-to-one chats, newest first or by name", async () => {
     expect(await names()).toEqual(["Zoe", "Ana"])
     expect(await names("--order", "name")).toEqual(["Ana", "Zoe"])
-    expect((await tg(["contacts", "list", "--order", "age"], { adapter: () => people })).code).toBe(2)
+    expect((await tg(["contacts", "list", "--order", "age"], { adapter: () => people, env: home })).code).toBe(2)
   })
 
   it("refuses a name query while no contacts are stored, and pages", async () => {
-    const refused = await tg(["contacts", "list", "name:zo*", "--json"], { adapter: () => people })
+    const refused = await tg(["contacts", "list", "name:zo*", "--json"], { adapter: () => people, env: home })
     expect(refused.code).toBe(2)
     expect(JSON.parse(refused.stderr.at(-1) ?? "").error).toMatchObject({
       reason: "query.unsupported-field",
