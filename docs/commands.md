@@ -226,7 +226,7 @@ tg account remove [options]
 | `--delete-data` | delete what the store and the tool's own files hold of this account. |
 | `--dry-run` | list what it would remove and keep, and change nothing. |
 
-**Returns:** account removal — profile, data, dry_run, account, revoked, config_file, removed, kept; every field: tg commands info account remove
+**Returns:** account removal — profile, data, dry_run, account, revoked, config_file, removed, kept, and 1 more; every field: tg commands info account remove
 
 **Example:** `tg personal account remove --keep-data --dry-run`, `tg personal account remove --delete-data --yes`
 
