@@ -78,7 +78,7 @@
     "@mtcute/wasm": "0.32.6",
     "@streamparser/json": "0.0.26",
     "@wirecat/cli-base": "3.4.0",
-    "@wirecat/cli-core": "3.21.0",
+    "@wirecat/cli-core": "3.21.1",
     "commander": "15.0.0",
     "undici": "8.12.3",
     "valibot": "1.5.0"
