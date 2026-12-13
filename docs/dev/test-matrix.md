@@ -7,7 +7,7 @@ ran it · ⛔ not tested offline, with the reason and where it is checked instea
 Measured from the test run (`coverage/argv.jsonl`), not searched for — see
 [TESTING.md](TESTING.md) for how, and for the states and failures that cut across commands.
 
-**2417 ✅ · 157 ⛔ · 0 ❌** — 549 commands, 2025 options.
+**2418 ✅ · 157 ⛔ · 0 ❌** — 549 commands, 2026 options.
 
 | Command | Option | | Note |
 |---|---|---|---|
@@ -2575,6 +2575,7 @@ Measured from the test run (`coverage/argv.jsonl`), not searched for — see
 | *global* | `--timeout` | ✅ |  |
 | *global* | `--offline` | ✅ |  |
 | *global* | `--no-input` | ✅ |  |
+| *global* | `--credential-storage` | ✅ |  |
 | *global* | `--max-input-bytes` | ✅ |  |
 | *global* | `--max-output-bytes` | ✅ |  |
 | *global* | `--brief` | ⛔ | cli-core src/output-detail.test.ts and src/cli/messenger/messenger.test.ts drive --brief and --full through the shared program tg mounts (0.251.0) |
