@@ -162,7 +162,7 @@ describe("setup", () => {
     expect(result.stdout.join()).toContain("in a file beside the config, where there is no keyring")
     expect(result.stderr.join("\n").match(/could not reach the OS keyring/g)).toHaveLength(1)
     expect(result.stderr.join("\n")).toContain(file)
-    expect(statSync(file).mode & 0o777).toBe(0o600)
+    if (process.platform !== "win32") expect(statSync(file).mode & 0o777).toBe(0o600)
   })
 
   it("**keeps the app keys in the file with --credential-storage file** and answers app_keys: file", async () => {
