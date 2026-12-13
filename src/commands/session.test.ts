@@ -205,7 +205,7 @@ describe("session start", () => {
       expect(stdout.join("\n")).toContain("App keys: in a file beside the config")
       expect(stderr.join("\n").match(/could not reach the OS keyring/g)).toHaveLength(1)
       expect(stderr.join("\n")).toContain(file)
-      expect(statSync(file).mode & 0o777).toBe(0o600)
+      if (process.platform !== "win32") expect(statSync(file).mode & 0o777).toBe(0o600)
       expect(readFileSync(file, "utf8")).toContain("12345")
     } finally {
       rmSync(file, { force: true })
