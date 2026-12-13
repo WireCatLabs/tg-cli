@@ -195,34 +195,40 @@ describe("session start", () => {
   it("**logs in on a computer with no keyring**, keeps the app in a private file and says so once", async () => {
     answers.queue = ["12345", "abcdef"]
     const file = join(pathsFor(process.env).config, "credentials.json")
-    const { code, stdout, stderr } = await tg(["session", "start", "--app", "browser"], {
-      keyring: brokenKeyring("Platform failure: DBus error: Failed to connect to socket /run/user/1000/bus"),
-      adapter: () => loginAdapter({}),
-    })
+    try {
+      const { code, stdout, stderr } = await tg(["session", "start", "--app", "browser"], {
+        keyring: brokenKeyring("Platform failure: DBus error: Failed to connect to socket /run/user/1000/bus"),
+        adapter: () => loginAdapter({}),
+      })
 
-    expect(code).toBe(0)
-    expect(stdout.join("\n")).toContain("App keys: in a file beside the config")
-    expect(stderr.join("\n").match(/could not reach the OS keyring/g)).toHaveLength(1)
-    expect(stderr.join("\n")).toContain(file)
-    expect(statSync(file).mode & 0o777).toBe(0o600)
-    expect(readFileSync(file, "utf8")).toContain("12345")
-    rmSync(file)
+      expect(code).toBe(0)
+      expect(stdout.join("\n")).toContain("App keys: in a file beside the config")
+      expect(stderr.join("\n").match(/could not reach the OS keyring/g)).toHaveLength(1)
+      expect(stderr.join("\n")).toContain(file)
+      expect(statSync(file).mode & 0o777).toBe(0o600)
+      expect(readFileSync(file, "utf8")).toContain("12345")
+    } finally {
+      rmSync(file, { force: true })
+    }
   })
 
   it("**keeps the app in the file with --credential-storage file**, never in the keyring", async () => {
     const keyring = memoryKeyring()
     answers.queue = ["12345", "abcdef"]
     const file = join(pathsFor(process.env).config, "credentials.json")
-    const { code, stdout } = await tg(["--credential-storage", "file", "session", "start", "--app", "browser"], {
-      keyring,
-      adapter: () => loginAdapter({}),
-    })
+    try {
+      const { code, stdout } = await tg(["--credential-storage", "file", "session", "start", "--app", "browser"], {
+        keyring,
+        adapter: () => loginAdapter({}),
+      })
 
-    expect(code).toBe(0)
-    expect(stdout.join("\n")).toContain("App keys: in a file beside the config")
-    expect(keyring.entries.size).toBe(0)
-    expect(readFileSync(file, "utf8")).toContain("12345")
-    rmSync(file)
+      expect(code).toBe(0)
+      expect(stdout.join("\n")).toContain("App keys: in a file beside the config")
+      expect(keyring.entries.size).toBe(0)
+      expect(readFileSync(file, "utf8")).toContain("12345")
+    } finally {
+      rmSync(file, { force: true })
+    }
   })
 
   it("stores nothing when the login fails", async () => {
