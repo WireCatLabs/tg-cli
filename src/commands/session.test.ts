@@ -1,14 +1,14 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
-import { dirname } from "node:path"
+import { dirname, join } from "node:path"
 import { PassThrough, Readable } from "node:stream"
-import { CliError, captureStreams, memoryKeyring } from "@wirecat/cli-base"
+import { brokenKeyring, CliError, captureStreams, memoryKeyring } from "@wirecat/cli-base"
 import { itemEnvelopeSchema } from "@wirecat/cli-base/standards"
 import { holdLock, listenRelay, lockPath, PASTE_QR, plainQr, RELAY_PROTOCOL, relayPath } from "@wirecat/cli-core"
 import * as v from "valibot"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { TG } from "../app.js"
-import { sessionFile } from "../paths.js"
+import { pathsFor, sessionFile } from "../paths.js"
 import { run } from "../program.js"
 import type { LoginPrompts } from "../telegram/adapter.js"
 import { scripted } from "../testing/scripted.js"
@@ -190,6 +190,45 @@ describe("session start", () => {
     expect(opened.urls).toEqual(["https://my.telegram.org/apps"])
     expect(stderr.join("\n")).toContain("App api_id")
     expect([...keyring.entries.values()].some((value) => value.includes("12345"))).toBe(true)
+  })
+
+  it("**logs in on a computer with no keyring**, keeps the app in a private file and says so once", async () => {
+    answers.queue = ["12345", "abcdef"]
+    const file = join(pathsFor(process.env).config, "credentials.json")
+    try {
+      const { code, stdout, stderr } = await tg(["session", "start", "--app", "browser"], {
+        keyring: brokenKeyring("Platform failure: DBus error: Failed to connect to socket /run/user/1000/bus"),
+        adapter: () => loginAdapter({}),
+      })
+
+      expect(code).toBe(0)
+      expect(stdout.join("\n")).toContain("App keys: in a file beside the config")
+      expect(stderr.join("\n").match(/could not reach the OS keyring/g)).toHaveLength(1)
+      expect(stderr.join("\n")).toContain(file)
+      expect(statSync(file).mode & 0o777).toBe(0o600)
+      expect(readFileSync(file, "utf8")).toContain("12345")
+    } finally {
+      rmSync(file, { force: true })
+    }
+  })
+
+  it("**keeps the app in the file with --credential-storage file**, never in the keyring", async () => {
+    const keyring = memoryKeyring()
+    answers.queue = ["12345", "abcdef"]
+    const file = join(pathsFor(process.env).config, "credentials.json")
+    try {
+      const { code, stdout } = await tg(["--credential-storage", "file", "session", "start", "--app", "browser"], {
+        keyring,
+        adapter: () => loginAdapter({}),
+      })
+
+      expect(code).toBe(0)
+      expect(stdout.join("\n")).toContain("App keys: in a file beside the config")
+      expect(keyring.entries.size).toBe(0)
+      expect(readFileSync(file, "utf8")).toContain("12345")
+    } finally {
+      rmSync(file, { force: true })
+    }
   })
 
   it("stores nothing when the login fails", async () => {

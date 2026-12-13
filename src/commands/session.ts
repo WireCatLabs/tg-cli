@@ -103,7 +103,7 @@ const clockTime = (time: Date): string => {
 
 const SCANNED = "scan accepted, finishing sign-in"
 
-const KEYS_IN = {
+export const KEYS_IN = {
   environment: "from WCTG_API_ID and WCTG_API_HASH",
   keyring: "in the keyring",
   file: "in a file beside the config, where there is no keyring",
@@ -169,7 +169,7 @@ export const startSession = async (
   if (sms && method !== "phone") throw new CliError("validation_error", "--sms is for a phone login")
   const input = context.stdin
   const terminal = atTerminal(input)
-  const stored = context.credentials.read()
+  const stored = context.credentials.read({ signIn: true })
   const steps = signInSteps({
     diagnostic: context.streams.diagnostic,
     json: context.format !== "pretty",
