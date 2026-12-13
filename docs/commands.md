@@ -34,7 +34,7 @@ without one.
 | `--timeout <duration>` | give up on the whole command after this — 30s, 2m, 500ms. |
 | `--offline` | answer from what was recorded and never connect; fails if nothing was. |
 | `--no-input` | never prompt or open interactive login; piped input remains available. |
-| `--credential-storage <storage>` | where sign-ins are kept: keyring, which falls back to a private file by itself, or file; WIRECAT_CREDENTIAL_STORAGE says the same for every tool. |
+| `--credential-storage <storage>` | where sign-ins are kept: keyring only (a locked keyring is an error) or file only; left out, the keyring with a private file behind it; WIRECAT_CREDENTIAL_STORAGE says the same for every tool. |
 | `--max-input-bytes <bytes>` | maximum buffered input bytes (default: 16777216). |
 | `--max-output-bytes <bytes>` | maximum machine output bytes (default: 4194304; 0 disables). |
 | `--brief` | found messages as reference, title, time, sender and excerpt only; listed messages without provider fields. |

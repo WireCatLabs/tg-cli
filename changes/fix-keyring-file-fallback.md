@@ -2,6 +2,8 @@
 
 - **`--credential-storage file`** keeps the app keys in that file outright, on `setup`, `session start` or any other
   command; `WIRECAT_CREDENTIAL_STORAGE=file` does the same for every WireCat CLI on the computer.
+  `--credential-storage keyring` (or the variable set to `keyring`) keeps them in the keyring only: a locked keyring
+  is an error that asks to unlock it, and nothing is written to the file.
 
 ### Fixed
 
