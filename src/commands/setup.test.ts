@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { Readable, Writable } from "node:stream"
 import { stripVTControlCharacters } from "node:util"
-import { CliError, captureStreams, memoryKeyring } from "@wirecat/cli-base"
+import { brokenKeyring, CliError, captureStreams, memoryKeyring } from "@wirecat/cli-base"
 import { installSkill } from "@wirecat/cli-base/skill"
 import { itemEnvelopeSchema } from "@wirecat/cli-base/standards"
 import { PASTE_QR, plainQr } from "@wirecat/cli-core"
@@ -149,6 +149,31 @@ describe("setup", () => {
     for (let step = 1; step <= 5; step++) expect(notes).toContain(`${step}/5`)
     expect(notes).toContain("history is a separate step")
     expect(existsSync(env.MESSAGING_STORE ?? "")).toBe(true)
+  })
+
+  it("**sets up on a computer with no keyring**: keeps the app keys in a private file and says so", async () => {
+    input.answers = ["synthetic-number", "synthetic-code"]
+    const file = join(env.WCTG_CONFIG_DIR ?? "", "credentials.json")
+    const result = await execute(["setup", "--agent", "none"], {
+      keyring: brokenKeyring("Platform failure: DBus error: Failed to connect to socket /run/user/1000/bus"),
+    })
+
+    expect(result.code).toBe(0)
+    expect(result.stdout.join()).toContain("in a file beside the config, where there is no keyring")
+    expect(result.stderr.join("\n").match(/could not reach the OS keyring/g)).toHaveLength(1)
+    expect(result.stderr.join("\n")).toContain(file)
+    expect(statSync(file).mode & 0o777).toBe(0o600)
+  })
+
+  it("**keeps the app keys in the file with --credential-storage file** and answers app_keys: file", async () => {
+    input.answers = ["synthetic-number", "synthetic-code"]
+    const keyring = memoryKeyring()
+    const result = await execute(["setup", "--agent", "none", "--credential-storage", "file"], { keyring })
+
+    expect(result.code).toBe(0)
+    expect(keyring.entries.size).toBe(0)
+    expect(readFileSync(join(env.WCTG_CONFIG_DIR ?? "", "credentials.json"), "utf8")).toContain("4242")
+    expect(result.stdout.join()).toContain("in a file beside the config")
   })
 
   it("reuses the session on a second run, without another login or app registration", async () => {

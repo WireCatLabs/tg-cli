@@ -29,7 +29,7 @@ import { SHELL_OVERRIDES } from "../contract-overrides.js"
 import { pathsFor } from "../paths.js"
 import { installer } from "../update.js"
 import { type CommandContext, type Environment, forCommand, SKILL } from "./context.js"
-import { startSession } from "./session.js"
+import { KEYS_IN, startSession } from "./session.js"
 
 type Options = {
   agent?: Agent
@@ -90,7 +90,11 @@ const setupCommandDefinition = () =>
           )
       }
       const reused = existsSync(context.sessionPath)
-      if (!reused && !atTerminal(context.stdin) && (options.method === "phone" || !context.credentials.read()))
+      if (
+        !reused &&
+        !atTerminal(context.stdin) &&
+        (options.method === "phone" || !context.credentials.read({ signIn: true }))
+      )
         throw new CliError(
           "validation_error",
           "tg setup needs a terminal for the first login — run it locally; without one it logs in only by QR, " +
@@ -191,6 +195,7 @@ const setupCommandDefinition = () =>
           runtime: runtime(),
           paths,
           session: { path: context.sessionPath, reused },
+          app_keys: context.credentials.source() ?? null,
           account: { id: account.id, name: account.name, username: account.username },
           chats: { checked: chats.items.length, has_more: chats.hasMore },
           agent: { name: agent, written },
@@ -198,10 +203,11 @@ const setupCommandDefinition = () =>
         }
         return answer
       })
-      const { agent, commands, chats } = answer
+      const { agent, commands, chats, app_keys } = answer
       if (context.format !== "pretty") printItem(context, answer)
       else {
         const rows = {
+          ...(app_keys === "file" ? { "App keys": KEYS_IN.file } : {}),
           "Try now": commands.inbox,
           History: `${commands.history}  (choose the chat and the amount first)`,
           "Agent skill":

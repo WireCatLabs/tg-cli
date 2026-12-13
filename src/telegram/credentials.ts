@@ -1,4 +1,4 @@
-import { CliError, Credentials, type KeyringStore } from "@wirecat/cli-base"
+import { CliError, Credentials, type KeyringStore, type ReadOptions } from "@wirecat/cli-base"
 import { APP, isolated, pathsFor } from "../paths.js"
 
 /** The app registration from my.telegram.org. Every user brings their own (`NEED-3`). */
@@ -40,11 +40,12 @@ export const apiCredentials = ({ profile, env = process.env, keyring, warn }: Ap
   const account = `${profile}:api`
 
   return {
-    read: (): ApiCredentials | undefined => {
+    /** `signIn`: the read before a login, where a keyring that does not answer means no stored keys (cli-base). */
+    read: (options: ReadOptions = {}): ApiCredentials | undefined => {
       if (env.WCTG_API_ID && env.WCTG_API_HASH) {
         return { id: parseApiId(env.WCTG_API_ID), hash: parseApiHash(env.WCTG_API_HASH) }
       }
-      const stored = store.read(account)
+      const stored = store.read(account, options)
       if (!stored) return undefined
       const { id, hash } = JSON.parse(stored.secret) as ApiCredentials
       return { id, hash }
