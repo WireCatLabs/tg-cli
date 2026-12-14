@@ -3,6 +3,14 @@
 Notable changes to `@wirecat/tg-cli`. One section per version, newest first; versions follow
 [semantic versioning](https://semver.org), so before `1.0.0` the command interface may still change.
 
+## 0.149.5 — 14.12.2026
+
+### Fixed
+
+- **A cold `tg search all` reads far less to rank your own messages.** The lane of your own messages finds them through
+  the chat and `outgoing` index instead of every message row, and ranks them through the int8 index among their own
+  chunks, reading only the best candidates' full vectors instead of every own message's (cli-core 3.22.5).
+
 ## 0.149.4 — 14.12.2026
 
 ### Added
