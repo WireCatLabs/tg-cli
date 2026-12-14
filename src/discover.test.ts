@@ -492,8 +492,8 @@ describe("tg <profile> discover messages", () => {
     expect(afters).toEqual([undefined, 92, 50])
     expect(found.items).toHaveLength(2)
     const [first, second] = found.items
-    expect(first).toMatchObject({ copies: 10, copy_chats: 3 })
-    expect(second).toMatchObject({ link: "https://t.me/ui_daily/50", copies: 1, copy_chats: 1 })
+    expect(first).toMatchObject({ link: "https://t.me/ui_daily/50", copies: 1, copy_chats: 1 })
+    expect(second).toMatchObject({ copies: 10, copy_chats: 3 })
     expect(found.stderr).toMatch(/8 of 10 free searches left today, 11 posts found, 2 different texts in 3 pages/)
   })
 

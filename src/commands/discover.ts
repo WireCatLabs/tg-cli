@@ -220,6 +220,7 @@ const chatsSubcommand = (discover: Command) =>
             why: one.why,
             sources: one.sources,
             maybe_person: one.maybePerson,
+            off_topic: one.offTopic,
             first_seen: chat.firstSeen,
             last_seen: chat.lastSeen,
             // A bare -100… id would read as an option, so it goes after `--`.

@@ -66,6 +66,13 @@ so. A preview page shows every `@name` as a link, so a link there counts the sam
 preview or a lookup only when nothing better is left. A name that has the topic's word in it is
 ranked as usual. In your own chats, a `t.me/<name>` link or a forward counts as a chat.
 
+## Chats only your chats name
+
+Your chats forward and link channels for many reasons. A channel found only there, whose title,
+username, description and kept posts do not have the topic's words, is listed after every chat that
+has them, with `off_topic: true` and a line in `why` that says so. A preview of it does not change
+this. Names that may be people still come last.
+
 ## Reading the results
 
 ```text
@@ -90,8 +97,10 @@ next to, or linked from, a chat that matched; and a little for size.
 
 A text posted many times is one result. Posts count as copies when their first 200 characters match,
 ignoring case and spacing. The result is the best copy, and `copies` and `copy_chats` say how many
-copies there were and in how many chats. In `discover chats`, a channel's matching posts are also
-counted once per text, so a channel that repeats one ad does not rank as a channel about the topic.
+copies there were and in how many chats. A copied text ranks lower: its score is divided by
+`1 + log2(copies)`, so an ad posted 92 times ranks below posts seen once. In `discover chats`, a
+channel's matching posts are also counted once per text, so a channel that repeats one ad does not
+rank as a channel about the topic.
 
 `--online` also asks Telegram's search over all public channels' posts, on page 1 only. It needs
 Telegram Premium; without it, `tg` says so and answers from the kept posts. Telegram gives a few
