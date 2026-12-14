@@ -3,6 +3,21 @@
 Notable changes to `@wirecat/tg-cli`. One section per version, newest first; versions follow
 [semantic versioning](https://semver.org), so before `1.0.0` the command interface may still change.
 
+## 0.149.3 — 14.12.2026
+
+### Fixed
+
+- **Every search by meaning asks the int8 vector index first, then rescores by the full vectors.** Memories, calendar
+  events, records, document pictures, meeting transcripts, and notes and messages under a filter that keeps more than
+  4,096 vectors now use the index that messages, mail and notes already used, instead of reading every full vector.
+  Until a model's index is full, each search scans as before. No store migration (cli-core 3.22.3).
+- **`discover messages` ranks a copied text lower.** A row's score is divided by `1 + log2(copies)`, so an ad posted
+  dozens of times no longer comes first over real posts.
+- **`discover chats` lists off-topic chats from your own chats last.** A chat that only your chats name, with no
+  topic words in its title, username, description or kept posts, comes after every chat that has them, with
+  `off_topic: true` and a line in `why`.
+- `bin/release` stops with "run pnpm install first" in a clone without dependencies, instead of failing halfway.
+
 ## 0.149.2 — 14.12.2026
 
 ### Fixed
