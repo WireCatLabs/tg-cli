@@ -7,6 +7,8 @@ export interface RankedChat {
   sources: Source[]
   /** Only an `@name` stands for it so far, not known to be a chat: most such names are people or bots. */
   maybePerson: boolean
+  /** Only the owner's chats name it, and nothing it says matches the topic: listed after every chat that does. */
+  offTopic: boolean
 }
 
 export interface RankedPost {
@@ -175,6 +177,14 @@ export const rankChats = (db: DiscoveryDb, account: string, terms: readonly stri
     [...(sources.get(chat.id) ?? [])].every(
       (source) => source === "mentioned_on_preview" || (source === "own_chats" && mentionedOnly.has(chat.id)),
     )
+  // Channels the owner's chats forward or link for other reasons (rentals for a "designer" search) ranked among
+  // topical ones on link counts alone (owner's run, 2026-12-14). A preview only fills facts in, so it does not count.
+  const offTopic = (id: number, text: number) => {
+    const found = [...(sources.get(id) ?? [])]
+    return (
+      text === 0 && found.includes("own_chats") && found.every((one) => one === "own_chats" || one === "web_preview")
+    )
+  }
   const shown = (chat: StoredChat) => chat.status === "candidate"
   return [...scores.entries()]
     .flatMap(([id, entry]) => {
@@ -183,6 +193,7 @@ export const rankChats = (db: DiscoveryDb, account: string, terms: readonly stri
       const size = chat.members ? Math.log10(1 + chat.members) * 0.3 : 0
       const pages = [...(namedOn.get(id) ?? [])].filter((page) => !entry.why.some((why) => why.endsWith(`@${page}`)))
       const person = maybePerson(chat)
+      const away = !person && offTopic(id, entry.text)
       return [
         {
           chat,
@@ -191,15 +202,18 @@ export const rankChats = (db: DiscoveryDb, account: string, terms: readonly stri
             ...entry.why,
             ...pages.map((page) => `named on the t.me page of @${page}`),
             ...(person ? ["only an @name so far, not known to be a chat: often a person or a bot"] : []),
+            ...(away ? ["only your chats name it, and its title, username, description and posts miss the topic"] : []),
           ],
           sources: [...(sources.get(id) ?? [])].sort(),
           maybePerson: person,
+          offTopic: away,
         },
       ]
     })
     .sort(
       (a, b) =>
         Number(a.maybePerson) - Number(b.maybePerson) ||
+        Number(a.offTopic) - Number(b.offTopic) ||
         b.score - a.score ||
         (b.chat.members ?? 0) - (a.chat.members ?? 0) ||
         a.chat.id - b.chat.id,
@@ -247,5 +261,14 @@ export const rankPosts = (db: DiscoveryDb, terms: readonly string[], now: Date):
     group.chats.add(one.chat.id)
     copies.set(key, group)
   }
-  return [...copies.values()].map(({ best, count, chats }) => ({ ...best, copies: count, copyChats: chats.size }))
+  // An ad pasted into many chats outranked every real post (owner's run, 2026-12-14): each doubling of copies costs
+  // as much as the post itself scored, so a text seen 92 times sits below any single post.
+  return [...copies.values()]
+    .map(({ best, count, chats }) => ({
+      ...best,
+      score: Math.round((best.score / (1 + Math.log2(count))) * 100) / 100,
+      copies: count,
+      copyChats: chats.size,
+    }))
+    .sort((a, b) => b.score - a.score)
 }

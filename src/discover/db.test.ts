@@ -112,10 +112,68 @@ describe("discovery.db", () => {
       const linked = db.saveChat({ username: "studio_link_q" })
       db.observe(linked.id, "1", { source: "own_chats", query: "designer", chats: 2, topicHits: 3, via: "link" })
       const ranked = rankChats(db, "1", ["designer"])
-      expect(ranked.map((one) => one.chat.username)).toEqual(["studio_link_q", "pixel_people", "flat_agent_q"])
+      expect(ranked.map((one) => one.chat.username)).toEqual(["pixel_people", "studio_link_q", "flat_agent_q"])
       expect(ranked.at(-1)).toMatchObject({ maybePerson: true })
       expect(ranked.at(-1)?.why.join("; ")).toMatch(/@-mentioned in 6 of your chats.*often a person or a bot/)
       expect(ranked[0]?.maybePerson).toBe(false)
+    } finally {
+      db.close()
+    }
+  })
+
+  it("lists a channel only the owner's chats name, with nothing on the topic, after every topical chat", async () => {
+    const db = await open()
+    try {
+      const rentals = db.saveChat({
+        telegramId: "-1007770030",
+        username: "flats_synth_q",
+        kind: "channel",
+        title: "Flats for rent",
+        description: "Rooms and flats, daily",
+        members: 90_000,
+      })
+      db.observe(rentals.id, "1", { source: "own_chats", query: "designer", chats: 6, topicHits: 5, via: "link" })
+      db.observe(rentals.id, "1", { source: "web_preview" })
+      db.savePosts(
+        rentals.id,
+        [{ postId: 1, postedAt: new Date().toISOString(), text: "two rooms near the beach", views: 10 }],
+        "web_preview",
+      )
+      const studio = db.saveChat({
+        telegramId: "-1007770031",
+        username: "studio_q",
+        kind: "group",
+        title: "Studio",
+        description: "for a designer or two",
+      })
+      db.observe(studio.id, "1", { source: "web_preview" })
+      const ranked = rankChats(db, "1", ["designer"])
+      expect(ranked.map((one) => one.chat.username)).toEqual(["studio_q", "flats_synth_q"])
+      expect(ranked[1]?.score).toBeGreaterThan(ranked[0]?.score ?? 0)
+      expect(ranked[1]).toMatchObject({ offTopic: true, maybePerson: false })
+      expect(ranked[1]?.why.join("; ")).toMatch(/only your chats name it/)
+      expect(ranked[0]?.offTopic).toBe(false)
+    } finally {
+      db.close()
+    }
+  })
+
+  it("ranks a text copied many times below a post seen once", async () => {
+    const db = await open()
+    try {
+      const at = new Date().toISOString()
+      const ad = db.saveChat({ username: "ads_synth_q", kind: "channel" })
+      const copy = (index: number) => ({ postId: index + 1, postedAt: at, text: "ux designer", views: 1 })
+      db.savePosts(
+        ad.id,
+        Array.from({ length: 20 }, (_, index) => copy(index)),
+        "web_preview",
+      )
+      const real = db.saveChat({ username: "real_synth_q", kind: "channel" })
+      db.savePosts(real.id, [{ postId: 7, postedAt: null, text: "looking for a designer", views: 1 }], "web_preview")
+      const ranked = rankPosts(db, ["designer", "ux"], new Date())
+      expect(ranked.map((one) => one.chat.username)).toEqual(["real_synth_q", "ads_synth_q"])
+      expect(ranked[1]?.copies).toBeGreaterThan(5)
     } finally {
       db.close()
     }
