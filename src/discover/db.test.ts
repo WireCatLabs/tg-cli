@@ -1,9 +1,10 @@
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { openCache } from "@wirecat/cli-core"
 import { describe, expect, it } from "vitest"
 import { DiscoveryDb, POSTS_PER_CHAT } from "./db.js"
-import { rankChats } from "./rank.js"
+import { rankChats, rankPosts } from "./rank.js"
 
 const open = () => DiscoveryDb.open(join(mkdtempSync(join(tmpdir(), "tg-discovery-db-")), "discovery.db"))
 
@@ -89,6 +90,103 @@ describe("discovery.db", () => {
     const db = await DiscoveryDb.open(path, () => new Date("2026-06-01T00:00:00.000Z"))
     try {
       expect(db.database.prepare("SELECT count(*) AS n FROM posts").get()?.n).toBe(0)
+    } finally {
+      db.close()
+    }
+  })
+
+  it("keeps a bare @name that may be a person below every known chat, however often it was named", async () => {
+    const db = await open()
+    try {
+      const person = db.saveChat({ username: "flat_agent_q" })
+      db.observe(person.id, "1", {
+        source: "own_chats",
+        query: "designer",
+        mentions: 400,
+        chats: 6,
+        topicHits: 193,
+        via: "mention",
+      })
+      const group = db.saveChat({ telegramId: "-1007770010", username: "pixel_people", kind: "group", title: "Pixels" })
+      db.observe(group.id, "1", { source: "contacts_search", query: "designer" })
+      const linked = db.saveChat({ username: "studio_link_q" })
+      db.observe(linked.id, "1", { source: "own_chats", query: "designer", chats: 2, topicHits: 3, via: "link" })
+      const ranked = rankChats(db, "1", ["designer"])
+      expect(ranked.map((one) => one.chat.username)).toEqual(["studio_link_q", "pixel_people", "flat_agent_q"])
+      expect(ranked.at(-1)).toMatchObject({ maybePerson: true })
+      expect(ranked.at(-1)?.why.join("; ")).toMatch(/@-mentioned in 6 of your chats.*often a person or a bot/)
+      expect(ranked[0]?.maybePerson).toBe(false)
+    } finally {
+      db.close()
+    }
+  })
+
+  it("says where a name seen only on a preview page came from, and that the match was its username", async () => {
+    const db = await open()
+    try {
+      const onTopic = db.saveChat({ username: "designer_hub_q" })
+      db.observe(onTopic.id, "1", { source: "mentioned_on_preview", query: "some_page_q" })
+      const other = db.saveChat({ username: "someone_q" })
+      db.observe(other.id, "1", { source: "mentioned_on_preview", query: "some_page_q" })
+      const page = db.saveChat({ username: "old_page_q", kind: "channel" })
+      const fromOldRun = db.saveChat({ username: "designer_old_q" })
+      db.connect(page.id, fromOldRun.id, "link", "1")
+      const ranked = rankChats(db, "1", ["designer"])
+      expect(ranked.map((one) => one.chat.username).slice(0, 2)).toEqual(["designer_hub_q", "designer_old_q"])
+      expect(ranked[0]).toMatchObject({ sources: ["mentioned_on_preview"], maybePerson: false })
+      expect(ranked[0]?.why).toEqual(['username has "designer"', "named on the t.me page of @some_page_q"])
+      expect(ranked[1]).toMatchObject({ sources: ["mentioned_on_preview"] })
+      expect(ranked[1]?.why).toContain("named on the t.me page of @old_page_q")
+    } finally {
+      db.close()
+    }
+  })
+
+  it("ends an old `joined` only when Telegram says the account left", async () => {
+    const db = await open()
+    try {
+      const chat = db.saveChat({ telegramId: "-1007770020", username: "left_one", joined: true })
+      expect(chat.status).toBe("joined")
+      expect(db.saveChat({ username: "left_one", joined: false }).status).toBe("joined")
+      expect(db.saveChat({ telegramId: "-1007770020", joined: false }).status).toBe("joined")
+      expect(db.saveChat({ telegramId: "-1007770020", joined: false, left: true }).status).toBe("candidate")
+    } finally {
+      db.close()
+    }
+  })
+
+  it("reads `_` and `%` in a short word as letters", async () => {
+    const db = await open()
+    try {
+      const chat = db.saveChat({ username: "short_words", kind: "channel" })
+      const at = new Date().toISOString()
+      db.savePosts(
+        chat.id,
+        [
+          { postId: 1, postedAt: at, text: "x_ marks it", views: null },
+          { postId: 2, postedAt: at, text: "xy only", views: null },
+        ],
+        "web_preview",
+      )
+      expect(rankPosts(db, ["x_"], new Date()).map((one) => one.post.postId)).toEqual([1])
+    } finally {
+      db.close()
+    }
+  })
+
+  it("adds the column a discovery.db from 0.149 lacks", async () => {
+    const path = join(mkdtempSync(join(tmpdir(), "tg-discovery-db-")), "discovery.db")
+    const old = await openCache(path)
+    old.exec(`CREATE TABLE observations (
+      chat_id INTEGER NOT NULL, account TEXT NOT NULL, source TEXT NOT NULL, query TEXT NOT NULL DEFAULT '',
+      seen_at TEXT NOT NULL, mentions INTEGER, chats INTEGER, last_mentioned_at TEXT, topic_hits INTEGER,
+      PRIMARY KEY (chat_id, account, source, query))`)
+    old.close()
+    const db = await DiscoveryDb.open(path)
+    try {
+      const chat = db.saveChat({ username: "old_file_q" })
+      db.observe(chat.id, "1", { source: "own_chats", query: "q", via: "mention" })
+      expect(db.database.prepare("SELECT via FROM observations").get()?.via).toBe("mention")
     } finally {
       db.close()
     }

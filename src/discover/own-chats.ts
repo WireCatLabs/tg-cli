@@ -24,6 +24,9 @@ export interface Membership {
 /** A bare `@name` is as often a person as a chat; one chat's mention alone, off the topic, is noise. */
 const keepsMention = (found: OwnMention) => found.via !== "mention" || found.chats >= 2 || found.topicHits > 0
 
+/** Characters on each side of a name, within its line, that count as next to it. */
+const NEAR = 100
+
 const accountRow = (store: CacheDatabase, account: string): number | undefined => {
   const row = store.prepare("SELECT id FROM accounts WHERE provider = 'telegram' AND external_id = ?").get(account)
   return row ? Number(row.id) : undefined
@@ -37,7 +40,7 @@ export const membershipOf = (store: CacheDatabase, account: string): Membership 
   const rows = store
     .prepare(
       `SELECT external_id, username FROM chats
-       WHERE account_id = ? AND (membership_state IS NULL OR membership_state = 'joined')`,
+       WHERE account_id = ? AND (membership_state IS NULL OR membership_state IN ('joined', 'imported'))`,
     )
     .all(id)
   for (const row of rows) {
@@ -72,6 +75,16 @@ export const scanOwnChats = (store: CacheDatabase, account: string, terms: reado
     const lower = text.toLowerCase()
     return words.some((word) => lower.includes(word))
   }
+  // A long ad names the topic in one line and its author's @name in another: only the words around a name count.
+  const nearTopic = (lower: string, name: string) => {
+    const at = lower.indexOf(name)
+    if (at < 0) return false
+    const lineStart = lower.lastIndexOf("\n", at) + 1
+    const lineEnd = lower.indexOf("\n", at)
+    const from = Math.max(lineStart, at - NEAR)
+    const to = Math.min(lineEnd < 0 ? lower.length : lineEnd, at + name.length + NEAR)
+    return onTopic(lower.slice(from, to))
+  }
   const found = new Map<string, OwnMention>()
   const count = (
     key: string,
@@ -95,12 +108,20 @@ export const scanOwnChats = (store: CacheDatabase, account: string, terms: reado
     if (!known) found.set(key, entry)
   }
   const read = (text: string, chat: string, at: string) => {
-    const topic = onTopic(text)
+    const lower = text.toLowerCase()
     const links = linkReferences(text)
-    for (const reference of links) count(referenceKey(reference), reference, "link", chat, at, topic)
+    for (const reference of links)
+      count(
+        referenceKey(reference),
+        reference,
+        "link",
+        chat,
+        at,
+        nearTopic(lower, "username" in reference ? reference.username : reference.invite.toLowerCase()),
+      )
     const linked = new Set(links.flatMap((one) => ("username" in one ? [one.username] : [])))
     for (const username of mentionReferences(text))
-      if (!linked.has(username)) count(`@${username}`, { username }, "mention", chat, at, topic)
+      if (!linked.has(username)) count(`@${username}`, { username }, "mention", chat, at, nearTopic(lower, username))
   }
 
   const messages = store

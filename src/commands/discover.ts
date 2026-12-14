@@ -219,6 +219,7 @@ const chatsSubcommand = (discover: Command) =>
             score: one.score,
             why: one.why,
             sources: one.sources,
+            maybe_person: one.maybePerson,
             first_seen: chat.firstSeen,
             last_seen: chat.lastSeen,
             // A bare -100… id would read as an option, so it goes after `--`.
@@ -346,13 +347,18 @@ const messagesSubcommand = (discover: Command) =>
           views: one.post.views,
           matched: one.matched,
           score: one.score,
+          copies: one.copies,
+          copy_chats: one.copyChats,
         }))
         if (search?.quota)
           context.renderer.warn(
             `Telegram's post search: ${search.quota.remains} of ${search.quota.totalDaily} free searches left today` +
-              `${search.searched ? `, ${search.found} posts found` : ""}` +
+              `${search.searched && !search.quotaAfterSearch ? " (as counted before this search)" : ""}` +
+              `${search.searched ? `, ${search.found} posts found, ${search.distinct} different texts` : ""}` +
+              `${search.pages > 1 ? ` in ${search.pages} pages` : ""}` +
               `${search.starsPaid > 0 ? `; this search cost ${search.starsPaid} Stars` : ""}`,
           )
+        if (search?.pagesStopped) context.renderer.warn(`later pages not read: ${search.pagesStopped}`)
         if (options.online && page > 1)
           context.renderer.warn("--online asks Telegram on page 1 only; this page ranks the kept posts")
         if (search?.skipped) context.renderer.warn(search.skipped)
@@ -374,7 +380,8 @@ const messagesSubcommand = (discover: Command) =>
                   .map(
                     (item) =>
                       `${String(item.rank).padStart(3)}. ${item.link ?? item.chat ?? ""}  ` +
-                      `${item.posted_at?.slice(0, 10) ?? ""}  ${item.chat_title ?? ""}\n` +
+                      `${item.posted_at?.slice(0, 10) ?? ""}  ${item.chat_title ?? ""}` +
+                      `${item.copies > 1 ? `  (${item.copies} copies in ${item.copy_chats} chats)` : ""}\n` +
                       `     ${(item.text.split("\n")[0] ?? "").slice(0, 160)}`,
                   )
                   .join("\n")}\n`,

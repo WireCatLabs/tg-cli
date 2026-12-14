@@ -1,4 +1,11 @@
-import type { DiscoveryTelegram, FoundPost, FullChannel, PostSearchQuota, PublicChat } from "../discover/port.js"
+import type {
+  DiscoveryTelegram,
+  FoundPost,
+  FullChannel,
+  PostPage,
+  PostSearchQuota,
+  PublicChat,
+} from "../discover/port.js"
 import type { Feature } from "./feature.js"
 import { getMarkedPeerId, Long, type tl } from "./mtcute.js"
 
@@ -18,8 +25,18 @@ const publicChatOf = (chat: RawChannel): PublicChat => {
     title: chat.title,
     ...(chat.participantsCount === undefined ? {} : { members: chat.participantsCount }),
     joined: chat.left !== true && chat.min !== true,
+    ...(chat.left === true ? { left: true } : {}),
   }
 }
+
+const quotaOf = (flood: tl.TypeSearchPostsFlood): PostSearchQuota => ({
+  // queryIsFree marks a cached query that takes no slot at all; remains > 0 is a free slot left today.
+  free: flood.queryIsFree === true || flood.remains > 0,
+  totalDaily: flood.totalDaily,
+  remains: flood.remains,
+  ...(flood.waitTill === undefined ? {} : { waitTill: new Date(flood.waitTill * 1000).toISOString() }),
+  stars: Number(flood.starsAmount.toString()),
+})
 
 /**
  * Discovery over one connection. Telegram needs a channel's access hash for every call after the first, so each
@@ -75,31 +92,27 @@ export const telegramDiscovery = (feature: Feature): DiscoveryTelegram => {
         }
       }),
     postSearchQuota: (query) =>
-      feature.call(async (): Promise<PostSearchQuota> => {
-        const flood = await feature.client.call({ _: "channels.checkSearchPostsFlood", query })
-        return {
-          // queryIsFree marks a cached query that takes no slot at all; remains > 0 is a free slot left today.
-          free: flood.queryIsFree === true || flood.remains > 0,
-          totalDaily: flood.totalDaily,
-          remains: flood.remains,
-          ...(flood.waitTill === undefined ? {} : { waitTill: new Date(flood.waitTill * 1000).toISOString() }),
-          stars: Number(flood.starsAmount.toString()),
+      feature.call(async () => quotaOf(await feature.client.call({ _: "channels.checkSearchPostsFlood", query }))),
+    searchPosts: (query, { limit, stars, after }) =>
+      feature.call(async (): Promise<PostPage> => {
+        let offsetPeer: tl.TypeInputPeer = { _: "inputPeerEmpty" }
+        if (after) {
+          const channel = known.get(after.telegramId)
+          if (channel?._ !== "inputChannel") return { posts: [] }
+          offsetPeer = { _: "inputPeerChannel", channelId: channel.channelId, accessHash: channel.accessHash }
         }
-      }),
-    searchPosts: (query, { limit, stars }) =>
-      feature.call(async (): Promise<FoundPost[]> => {
         const found = await feature.client.call({
           _: "channels.searchPosts",
           query,
-          offsetRate: 0,
-          offsetPeer: { _: "inputPeerEmpty" },
-          offsetId: 0,
+          offsetRate: after?.rate ?? 0,
+          offsetPeer,
+          offsetId: after?.postId ?? 0,
           limit,
           ...(stars === undefined ? {} : { allowPaidStars: Long.fromNumber(stars) }),
         })
-        if (found._ === "messages.messagesNotModified") return []
+        if (found._ === "messages.messagesNotModified") return { posts: [] }
         const chats = remember(found.chats)
-        return found.messages.flatMap((message) => {
+        const posts = found.messages.flatMap((message): FoundPost[] => {
           if (message._ !== "message" || message.peerId._ !== "peerChannel") return []
           const chat = chats.get(message.peerId.channelId)
           if (!chat) return []
@@ -113,6 +126,24 @@ export const telegramDiscovery = (feature: Feature): DiscoveryTelegram => {
             },
           ]
         })
+        const slice = found._ === "messages.messagesSlice" ? found : undefined
+        const last = found.messages.at(-1)
+        const lastChat = last?.peerId?._ === "peerChannel" ? chats.get(last.peerId.channelId) : undefined
+        // Telegram's docs: the next offset_rate is next_rate, or the last message's date when it is absent.
+        const more = slice?.nextRate !== undefined || found.messages.length >= limit
+        return {
+          posts,
+          ...(more && last && lastChat
+            ? {
+                next: {
+                  rate: slice?.nextRate ?? (last._ === "messageEmpty" ? 0 : last.date),
+                  telegramId: lastChat.telegramId,
+                  postId: last.id,
+                },
+              }
+            : {}),
+          ...(slice?.searchFlood ? { quotaAfter: quotaOf(slice.searchFlood) } : {}),
+        }
       }),
   }
 }
