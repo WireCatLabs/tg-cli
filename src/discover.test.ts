@@ -1,0 +1,481 @@
+import { existsSync, mkdtempSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import { CliError, captureStreams, memoryKeyring } from "@wirecat/cli-base"
+import { type CacheDatabase, openCache } from "@wirecat/cli-core"
+import { describe, expect, it } from "vitest"
+import type { DiscoveryTelegram, PublicChat } from "./discover/port.js"
+import { run } from "./program.js"
+import { chat, message, scripted } from "./testing/scripted.js"
+import { channelPreview, missingPage, pageCard } from "./testing/tme-pages.js"
+
+const OWNER = "1"
+
+// Every chat, name and text below is invented.
+const owned = [
+  message("1", { text: "Ищу дизайнера для лендинга, пишите в https://t.me/design_jobs_vlc" }),
+  message("2", { text: "общий чат t.me/+AbCdEfGh12345 для всех" }),
+  message("3", {
+    text: "новости недели",
+    forwardedFrom: {
+      id: "9",
+      senderId: "-1001009990001",
+      senderName: "Design Digest",
+      timestamp: null,
+      text: "",
+      attachments: [],
+      outgoing: null,
+    },
+  }),
+  message("4", { text: "@design_jobs_vlc там много заказов" }),
+  message("5", { text: "@some_person_x привет" }),
+]
+
+const group = (telegramId: string, username: string, title: string, members: number, joined = false): PublicChat => ({
+  telegramId,
+  username,
+  kind: "group",
+  title,
+  members,
+  joined,
+})
+const channel = (telegramId: string, username: string, title: string, members: number): PublicChat => ({
+  telegramId,
+  username,
+  kind: "channel",
+  title,
+  members,
+  joined: false,
+})
+
+const UX_GROUP = group("-1001005550001", "ux_designers_es", "Дизайнеры Испании", 1200)
+const FEED = channel("-1001005550002", "designer_feed", "Designer Feed", 5000)
+const UI_DAILY = channel("-1001005550003", "ui_daily", "UI daily", 800)
+const FEED_CHAT = group("-1001005550004", "designer_feed_chat", "Designer Feed chat", 300)
+const JOINED = group(chat.id, "valencia_expats", "Valencia expats дизайнер", 5000, true)
+
+interface Calls {
+  [name: string]: number
+}
+
+const fakeTelegram = (calls: Calls, overrides: Partial<DiscoveryTelegram> = {}): DiscoveryTelegram => {
+  const counted =
+    <A extends unknown[], R>(name: string, work: (...args: A) => Promise<R>) =>
+    (...args: A) => {
+      calls[name] = (calls[name] ?? 0) + 1
+      return work(...args)
+    }
+  const base: DiscoveryTelegram = {
+    searchPublic: async (query) => (query === "дизайнер" ? [UX_GROUP, JOINED] : query === "designer" ? [FEED] : []),
+    resolveUsername: async (username) =>
+      username === "design_jobs_vlc" ? group("-1001005550009", username, "Design jobs VLC", 900) : undefined,
+    recommendations: async (id) => (id === FEED.telegramId ? [UI_DAILY] : []),
+    fullChannel: async (id) => (id === FEED.telegramId ? { about: "Новости для дизайнеров", linked: FEED_CHAT } : {}),
+    postSearchQuota: async () => ({ free: true, totalDaily: 10, remains: 9, stars: 0 }),
+    searchPosts: async () => [],
+  }
+  const merged = { ...base, ...overrides }
+  return Object.fromEntries(
+    Object.entries(merged).map(([name, work]) => [
+      name,
+      counted(name, work as (...args: unknown[]) => Promise<unknown>),
+    ]),
+  ) as unknown as DiscoveryTelegram
+}
+
+const PAGES: Record<string, string> = {
+  designer_feed: channelPreview({
+    username: "designer_feed",
+    title: "Designer Feed",
+    description: "Вакансии и заказы для дизайнеров. Чат: t.me/designer_feed_chat",
+    subscribers: "5.1K",
+    channelId: 1005550002,
+    posts: [
+      {
+        id: 101,
+        html: 'Ищу дизайнера на проект, детали у <a href="https://t.me/freelance_es">@freelance_es</a>',
+        at: "2026-12-10T10:00:00+00:00",
+      },
+      { id: 102, html: "Подборка шрифтов<br/>недели", at: "2026-12-11T10:00:00+00:00", forwardedFrom: "ui_daily" },
+    ],
+  }),
+  design_jobs_vlc: pageCard({
+    title: "Design jobs VLC",
+    extra: "912 members, 30 online",
+    description: "Работа для дизайнеров в Валенсии",
+  }),
+  ux_designers_es: pageCard({ title: "Дизайнеры Испании", extra: "1 204 members, 50 online" }),
+}
+
+const setUp = () => {
+  const root = mkdtempSync(join(tmpdir(), "tg-discover-"))
+  const env = {
+    ...process.env,
+    MESSAGING_STORE: join(root, "store", "messages.db"),
+    WCTG_CONFIG_DIR: join(root, "config"),
+    WCTG_STATE_DIR: join(root, "state"),
+    WCTG_API_ID: "1",
+    WCTG_API_HASH: "h",
+  }
+  const calls: Calls = {}
+  const fetched: string[] = []
+  const slept: number[] = []
+  const webStatus: Record<string, number> = {}
+  const webFetch = async (input: string | URL | Request) => {
+    const url = String(input instanceof Request ? input.url : input)
+    fetched.push(url)
+    const name = url.replace("https://t.me/s/", "")
+    const page = PAGES[name]
+    return new Response(page ?? missingPage, {
+      status: webStatus[name] ?? 200,
+      headers: { "content-type": "text/html" },
+    })
+  }
+  const tg = async (
+    argv: string[],
+    telegram: DiscoveryTelegram = fakeTelegram(calls),
+    extra: Partial<Parameters<typeof run>[1]> = {},
+  ) => {
+    const streams = captureStreams()
+    const code = await run(argv, {
+      ...extra,
+      streams,
+      tty: false,
+      keyring: memoryKeyring(),
+      env,
+      webFetch,
+      sleep: async (ms) => {
+        slept.push(ms)
+      },
+      adapter: () =>
+        scripted({
+          self: () => OWNER,
+          history: async () => ({ items: owned, hasMore: false }),
+          discovery: () => telegram,
+        }),
+    })
+    return { code, stdout: streams.stdout.join(""), stderr: streams.stderr.join("") }
+  }
+  const answer = async (argv: string[], telegram?: DiscoveryTelegram) => {
+    const result = await tg([...argv, "--json"], telegram)
+    expect(result.code, result.stderr).toBe(0)
+    return { ...JSON.parse(result.stdout), stderr: result.stderr }
+  }
+  const sync = async () => expect((await tg(["default", "messages", "list", chat.id, "--json"])).code).toBe(0)
+  return { root, env, calls, fetched, slept, webStatus, tg, answer, sync }
+}
+
+const tables = async (path: string) => {
+  const database: CacheDatabase = await openCache(path)
+  try {
+    return database
+      .prepare("SELECT name FROM sqlite_master WHERE type IN ('table', 'trigger') ORDER BY name")
+      .all()
+      .map((row) => String(row.name))
+  } finally {
+    database.close()
+  }
+}
+
+describe("tg <profile> discover chats", () => {
+  it("ranks public chats from the owner's chats, Telegram's search, previews and recommendations", async () => {
+    const { env, calls, fetched, slept, answer, sync } = setUp()
+    await sync()
+    const before = await tables(env.MESSAGING_STORE)
+    const found = await answer(["default", "discover", "chats", "дизайнер", "--also", "designer"])
+    const names = found.items.map((item: { username: string | null }) => item.username)
+
+    expect(names).toEqual(expect.arrayContaining(["ux_designers_es", "designer_feed", "design_jobs_vlc", "ui_daily"]))
+    expect(names).not.toContain("valencia_expats")
+    expect(names).not.toContain("some_person_x")
+    const feed = found.items.find((item: { username: string }) => item.username === "designer_feed")
+    expect(feed).toMatchObject({
+      kind: "channel",
+      link: "https://t.me/designer_feed",
+      telegram_id: "-1001005550002",
+      read: "tg default messages sync --last 100 @designer_feed",
+      join: "tg default chats join https://t.me/designer_feed",
+    })
+    expect(feed.sources).toEqual(expect.arrayContaining(["contacts_search", "web_preview"]))
+    expect(feed.why.join(" ")).toContain('"designer"')
+    const jobs = found.items.find((item: { username: string }) => item.username === "design_jobs_vlc")
+    expect(jobs.kind).toBe("group")
+    expect(jobs.members).toBe(900)
+    expect(jobs.why.join(" ")).toContain("named in 1 of your chats, 1 time next to the topic")
+    const daily = found.items.find((item: { username: string }) => item.username === "ui_daily")
+    expect(daily.why.join(" ")).toMatch(/recommended next to @designer_feed|forwarded by|linked/)
+    expect(found.items.find((item: { username: string }) => item.username === "designer_feed_chat")).toBeDefined()
+
+    expect(calls.searchPublic).toBe(2)
+    expect(calls.recommendations).toBeGreaterThanOrEqual(1)
+    expect(fetched.every((url) => url.startsWith("https://t.me/s/"))).toBe(true)
+    expect(slept.length).toBeGreaterThan(0)
+    expect(found.stderr).toMatch(/calls? to Telegram/)
+
+    const discovery = join(dirname(env.MESSAGING_STORE), "discovery.db")
+    expect(existsSync(discovery)).toBe(true)
+    expect(await tables(env.MESSAGING_STORE)).toEqual(before)
+    const kept = await openCache(discovery)
+    try {
+      const texts = kept
+        .prepare("SELECT text FROM posts")
+        .all()
+        .map((row) => String(row.text))
+      expect(texts.join("\n")).toContain("Ищу дизайнера на проект")
+      const everything = ["chats", "observations", "edges", "posts"]
+        .flatMap((table) => kept.prepare(`SELECT * FROM ${table}`).all())
+        .map((row) => JSON.stringify(row))
+        .join("\n")
+      for (const owners of ["для лендинга", "там много заказов", "привет", "AbCdEfGh12345", "новости недели"])
+        expect(everything).not.toContain(owners)
+      expect(JSON.stringify(found)).not.toContain("AbCdEfGh12345")
+    } finally {
+      kept.close()
+    }
+  })
+
+  it("--offline asks nobody and ranks what is kept", async () => {
+    const { calls, fetched, answer, sync, tg } = setUp()
+    await sync()
+    await answer(["default", "discover", "chats", "designer"])
+    const askedBefore = { ...calls }
+    const fetchedBefore = fetched.length
+    const refusing = fakeTelegram(calls, {
+      searchPublic: async () => {
+        throw new Error("an offline run asked Telegram")
+      },
+    })
+    const found = await answer(["default", "discover", "chats", "designer", "--offline"], refusing)
+    expect(calls).toEqual(askedBefore)
+    expect(fetched.length).toBe(fetchedBefore)
+    expect(found.items.map((item: { username: string }) => item.username)).toContain("designer_feed")
+    expect((await tg(["default", "discover", "chats", "designer", "--offline"], refusing)).code).toBe(0)
+  })
+
+  it("stops on a long FLOOD_WAIT, keeps it, and the next run asks nothing until it ends", async () => {
+    const { calls, answer, sync } = setUp()
+    await sync()
+    const flooding = fakeTelegram(calls, {
+      searchPublic: async () => {
+        throw new CliError("rate_limited", "Telegram asks to wait 120 s", { retry_after_ms: 120_000 })
+      },
+    })
+    const first = await answer(["default", "discover", "chats", "дизайнер", "--max-pages", "0"], flooding)
+    expect(first.missing?.[0]?.why).toMatch(/wait 120 s.*resume at/)
+    expect(calls.searchPublic).toBe(1)
+    const second = await answer(["default", "discover", "chats", "дизайнер", "--max-pages", "0"], flooding)
+    expect(calls.searchPublic).toBe(1)
+    expect(second.stderr).toMatch(/wait until/)
+    expect(second.items.map((item: { username: string }) => item.username)).toContain("design_jobs_vlc")
+  })
+
+  it("sits out a short wait once, then goes on", async () => {
+    const { calls, slept, answer, sync } = setUp()
+    await sync()
+    let first = true
+    const shortWait = fakeTelegram(calls, {
+      searchPublic: async () => {
+        if (first) {
+          first = false
+          throw new CliError("rate_limited", "Telegram asks to wait 20 s", { retry_after_ms: 20_000 })
+        }
+        return [FEED]
+      },
+    })
+    const found = await answer(
+      ["default", "discover", "chats", "designer", "--max-pages", "0", "--max-chats", "0"],
+      shortWait,
+    )
+    expect(slept).toContain(20_000)
+    expect(found.missing).toBeUndefined()
+    expect(found.items.map((item: { username: string }) => item.username)).toContain("designer_feed")
+  })
+
+  it("paces calls and stops at the daily cap the profile's settings give", async () => {
+    const { calls, slept, tg, answer, sync } = setUp()
+    await sync()
+    expect((await tg(["default", "config", "set", "discover_daily_cap", "1"])).code).toBe(0)
+    expect((await tg(["default", "config", "set", "discover_pace", "10"])).code).toBe(0)
+    const found = await answer(["default", "discover", "chats", "дизайнер", "--also", "designer", "--max-pages", "0"])
+    expect(calls.searchPublic).toBe(1)
+    expect(found.missing?.[0]?.why).toMatch(/daily cap/)
+    expect(Math.max(...slept)).toBeLessThanOrEqual(12_500)
+  })
+
+  it("pages through what is kept without asking again", async () => {
+    const { calls, answer, sync } = setUp()
+    await sync()
+    const first = await answer(["default", "discover", "chats", "дизайнер", "--also", "designer", "--limit", "2"])
+    expect(first.page.has_more).toBe(true)
+    const asked = { ...calls }
+    const second = await answer([
+      "default",
+      "discover",
+      "chats",
+      "дизайнер",
+      "--also",
+      "designer",
+      "--limit",
+      "2",
+      "--page",
+      "2",
+    ])
+    expect(calls).toEqual(asked)
+    expect(second.items[0].rank).toBe(3)
+    const all = await answer(["default", "discover", "chats", "дизайнер", "--also", "designer", "--all"])
+    expect(all.items.length).toBeGreaterThan(2)
+  })
+
+  it("a t.me error skips one preview, a refusal stops previews only, and Telegram's steps go on", async () => {
+    const { calls, webStatus, answer, sync, env } = setUp()
+    await sync()
+    webStatus.designer_feed = 503
+    const skipped = await answer(["default", "discover", "chats", "designer", "--max-chats", "0"])
+    expect(skipped.stderr).toMatch(/preview of @designer_feed skipped: t\.me answered HTTP 503/)
+    expect(skipped.items.map((item: { username: string }) => item.username)).toContain("designer_feed")
+    const kept = await openCache(join(dirname(env.MESSAGING_STORE), "discovery.db"))
+    try {
+      expect(kept.prepare("SELECT status FROM chats WHERE username = 'designer_feed'").get()?.status).toBe("candidate")
+    } finally {
+      kept.close()
+    }
+
+    webStatus.ux_designers_es = 429
+    const before = calls.recommendations ?? 0
+    const refused = await answer(["default", "discover", "chats", "дизайнер", "--also", "designer"])
+    expect(refused.missing.map((one: { why: string }) => one.why).join(" ")).toMatch(/previews stopped: t\.me asked/)
+    expect(calls.recommendations ?? 0).toBeGreaterThan(before)
+  })
+
+  it("an unknown name is asked once, not on every run", async () => {
+    const { calls, answer, sync } = setUp()
+    await sync()
+    const unknown = fakeTelegram(calls, {
+      resolveUsername: async () => {
+        throw new CliError("not_found", "no such username")
+      },
+    })
+    const words = ["default", "discover", "chats", "дизайнер", "--max-pages", "0"]
+    await answer(words, unknown)
+    const asked = calls.resolveUsername ?? 0
+    expect(asked).toBeGreaterThan(0)
+    await answer(words, unknown)
+    expect(calls.resolveUsername).toBe(asked)
+  })
+
+  it("--depth 2 also expands what the first hop found", async () => {
+    const { calls, answer, sync } = setUp()
+    await sync()
+    const words = ["default", "discover", "chats", "designer", "--max-pages", "0", "--max-chats", "1"]
+    await answer([...words, "--depth", "1"])
+    expect(calls.fullChannel).toBe(1)
+    await answer([...words, "--depth", "2", "--offline"])
+    expect(calls.fullChannel).toBe(1)
+    await answer([...words, "--depth", "2"])
+    expect(calls.fullChannel).toBeGreaterThan(2)
+  })
+})
+
+describe("tg <profile> discover messages", () => {
+  it("finds kept posts with their links", async () => {
+    const { answer, sync } = setUp()
+    await sync()
+    await answer(["default", "discover", "chats", "designer"])
+    const found = await answer(["default", "discover", "messages", "ищу дизайнера"])
+    expect(found.items[0]).toMatchObject({ link: "https://t.me/designer_feed/101", chat: "@designer_feed" })
+    const words = ["default", "discover", "messages", "ищу дизайнера", "--also", "шрифтов"]
+    const first = await answer([...words, "--limit", "1"])
+    expect(first.page.has_more).toBe(true)
+    const second = await answer([...words, "--limit", "1", "--page", "2"])
+    expect(second.items[0].rank).toBe(2)
+    expect((await answer([...words, "--all"])).items.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it("never spends Stars unasked: a paid search without --allow-stars only reports the price", async () => {
+    const { calls, answer, sync } = setUp()
+    await sync()
+    const paid = fakeTelegram(calls, {
+      postSearchQuota: async () => ({ free: false, totalDaily: 10, remains: 0, stars: 10 }),
+    })
+    const found = await answer(["default", "discover", "messages", "designer", "--online"], paid)
+    expect(calls.postSearchQuota).toBe(1)
+    expect(calls.searchPosts).toBeUndefined()
+    expect(found.missing[0].why).toMatch(/costs 10 Stars.*--allow-stars 10/)
+    const over = await answer(["default", "discover", "messages", "designer", "--online", "--allow-stars", "5"], paid)
+    expect(calls.searchPosts).toBeUndefined()
+    expect(over.missing[0].why).toMatch(/more than --allow-stars 5/)
+  })
+
+  it("passes the price along only within --allow-stars", async () => {
+    const { calls, answer, sync } = setUp()
+    await sync()
+    let paidWith: number | undefined
+    const paid = fakeTelegram(calls, {
+      postSearchQuota: async () => ({ free: false, totalDaily: 10, remains: 0, stars: 10 }),
+      searchPosts: async (_query, { stars }) => {
+        paidWith = stars
+        return [{ chat: FEED, postId: 7, postedAt: "2026-12-12T10:00:00.000Z", text: "need a designer for a logo" }]
+      },
+    })
+    const found = await answer(["default", "discover", "messages", "designer", "--online", "--allow-stars", "10"], paid)
+    expect(paidWith).toBe(10)
+    expect(found.items[0].link).toBe("https://t.me/designer_feed/7")
+  })
+
+  it("a free search runs without a price", async () => {
+    const { calls, answer, sync } = setUp()
+    await sync()
+    let paidWith: number | undefined = -1
+    const free = fakeTelegram(calls, {
+      searchPosts: async (_query, { stars }) => {
+        paidWith = stars
+        return [{ chat: UI_DAILY, postId: 3, postedAt: "2026-12-12T10:00:00.000Z", text: "designer wanted", views: 40 }]
+      },
+    })
+    const found = await answer(["default", "discover", "messages", "designer", "--online"], free)
+    expect(paidWith).toBeUndefined()
+    expect(found.items.map((item: { link: string }) => item.link)).toContain("https://t.me/ui_daily/3")
+    expect(found.stderr).toMatch(/9 of 10 free searches/)
+  })
+
+  it("without Premium, the post search is skipped and the kept posts still answer", async () => {
+    const { calls, answer, sync } = setUp()
+    await sync()
+    await answer(["default", "discover", "chats", "designer"])
+    const noPremium = fakeTelegram(calls, {
+      postSearchQuota: async () => {
+        throw new CliError("permission_error", "Telegram Premium is required")
+      },
+    })
+    const found = await answer(["default", "discover", "messages", "ищу дизайнера", "--online"], noPremium)
+    expect(calls.searchPosts).toBeUndefined()
+    expect(found.missing[0].why).toMatch(/not open to this account/)
+    expect(found.items[0].link).toBe("https://t.me/designer_feed/101")
+    const refusedSearch = fakeTelegram(calls, {
+      searchPosts: async () => {
+        throw new CliError("permission_error", "Telegram Premium is required")
+      },
+    })
+    const after = await answer(["default", "discover", "messages", "ищу дизайнера", "--online"], refusedSearch)
+    expect(after.missing[0].why).toMatch(/not open to this account/)
+    expect(after.items[0].link).toBe("https://t.me/designer_feed/101")
+  })
+
+  it("an agent over MCP may not spend Stars", async () => {
+    const { tg, sync } = setUp()
+    await sync()
+    const failures: unknown[] = []
+    await tg(["default", "discover", "messages", "designer", "--online", "--allow-stars", "3"], undefined, {
+      agent: { result: () => {}, failure: (error) => failures.push(error) },
+    })
+    expect(JSON.stringify(failures)).toMatch(/Stars are spent only from a terminal/)
+  })
+
+  it("refuses --allow-stars without --online", async () => {
+    const { tg, sync } = setUp()
+    await sync()
+    const alone = await tg(["default", "discover", "messages", "designer", "--allow-stars", "3", "--json"])
+    expect(alone.code).not.toBe(0)
+    expect(alone.stderr).toMatch(/--allow-stars applies to --online only/)
+  })
+})

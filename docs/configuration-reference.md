@@ -121,6 +121,8 @@ command that uses an account stops with exit code `2` and lists the profiles on 
 | `transcribe_with` | `auto` | who turns voice into text: `auto` (Telegram, else a local model), `messenger` or `local` | `--local`, or `--model`, which implies it |
 | `speech_model` | none | which downloaded model `--local` uses (`tg personal models list kind:audio`) | `--model` |
 | `proxy` | none | the SOCKS5, HTTP `CONNECT` or MTProxy server to reach Telegram through ([below](#through-a-proxy)) | `WCTG_PROXY` |
+| `discover_pace` | `3` | seconds between two calls `discover` makes to Telegram, give or take a quarter at random ([discover](discover.md#pace-and-waits)) | none |
+| `discover_daily_cap` | `200` | the most calls `discover` makes to Telegram in a day (UTC); `0` means no cap | none |
 | `read_other_bots` | `false` | a bot only: whether `tg personal bot` may read what other bots on this machine kept — `true`, or a list of profile names ([bots](bot.md)) | none; `--all-bots` and `--bots` ask, the setting allows |
 | `update_check` | `true` | the daily "a newer version exists" line; only under `defaults` | none; `WCTG_NO_UPDATE_CHECK`, `NO_UPDATE_NOTIFIER` or `CI` turn it off |
 | `skill_hint` | `true` | a line, at most once a day, for an agent whose copy of tg's skill is missing or older than tg; only under `defaults` | none |

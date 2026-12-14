@@ -22,6 +22,7 @@ Three terms appear on every page:
 | Read your chats and other people's unread messages; by default nothing is marked read | [Using tg](usage.md) |
 | Find what was said, by words, people, dates, files or topic | [Search](search.md) |
 | Keep a copy of your messages on this computer, and search or export it | [The local store](archive.md) |
+| Find public channels and groups about a topic that you are not in yet; joins nothing | [Discover public chats](discover.md) |
 | Answer and send, yourself or through an agent, within the limits you set | [Using tg](usage.md), [Permissions](permissions.md) |
 | See which questions nobody answered in the groups you run, and who joined | [Groups you run](groups.md) |
 | Run a Telegram bot from the terminal | [A Telegram bot](bot.md) |
@@ -66,6 +67,7 @@ How `tg` differs from other tools: [compared with other tools](compare.md).
 | [Using tg](usage.md) | How do I read, page, send, and use it from a script? |
 | [Login, sessions and profiles](sessions.md) | How does login work, where are the keys, how do profiles work? |
 | [The local store](archive.md) | What does the local store keep, and how do I fill, search, export and back it up? |
+| [Discover public chats](discover.md) | How do I find public channels and groups about a topic that I am not in? |
 | [Groups you run](groups.md) | How do I keep up with a group I run? |
 | [A Telegram bot](bot.md) | How do I run a Telegram bot from the command line? |
 | [The MCP server](mcp.md) | How do I connect Claude Desktop, Cursor or another client without a terminal? |
