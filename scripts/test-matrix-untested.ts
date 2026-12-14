@@ -79,6 +79,18 @@ export const UNTESTED: Untested[] = [
     reason:
       "cli-core src/cli/store-recover.test.ts drives the shared command the CLI mounts, on a damaged store file (cli-core 0.599.0)",
   },
+  {
+    command: "store compact",
+    option: "--dry-run",
+    reason:
+      "cli-core 3.22.2 src/cli/messenger/store-compact.test.ts drives the shared command the CLI mounts, on a store file",
+  },
+  {
+    command: "store compact",
+    option: "--keep-copy",
+    reason:
+      "cli-core 3.22.2 src/cli/messenger/store-compact.test.ts drives the shared command the CLI mounts, on a store file",
+  },
   ...[
     ["stats messages responses", "--who", "src/cli/messenger/reply-stats-command.test.ts"],
     ["stats messages responses", "--by", "src/cli/messenger/reply-stats-command.test.ts"],
