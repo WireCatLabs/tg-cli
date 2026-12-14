@@ -1,0 +1,415 @@
+import { mkdirSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { type CacheDatabase, openCache, type SqlValue, storePath } from "@wirecat/cli-core"
+import type { ChatKind } from "./port.js"
+
+/** Where an observation came from; each one keeps the query that found it. */
+export type Source = "own_chats" | "contacts_search" | "web_preview" | "recommendation" | "linked_chat" | "search_posts"
+
+export type EdgeKind = "recommendation" | "linked_chat" | "forward" | "link"
+
+/** What is known about one candidate chat; a later source fills what an earlier one left out. */
+export interface ChatFacts {
+  telegramId?: string
+  username?: string
+  invite?: string
+  kind?: ChatKind
+  title?: string
+  description?: string
+  members?: number
+  joined?: boolean
+}
+
+export interface StoredChat {
+  id: number
+  telegramId: string | null
+  username: string | null
+  invite: string | null
+  kind: ChatKind
+  title: string | null
+  description: string | null
+  members: number | null
+  language: string | null
+  firstSeen: string
+  lastSeen: string
+  cardFetchedAt: string | null
+  status: "candidate" | "joined" | "person" | "missing"
+}
+
+export interface Observation {
+  source: Source
+  query?: string
+  /** Own chats only: messages and chats that mention it, the newest mention, and mentions next to the topic. */
+  mentions?: number
+  chats?: number
+  lastMentionedAt?: string
+  topicHits?: number
+}
+
+export interface StoredPost {
+  chatId: number
+  postId: number
+  postedAt: string | null
+  text: string
+  views: number | null
+}
+
+/** At most this many posts a chat, none older than this: a preview is for ranking, not an archive (owner, v1). */
+export const POSTS_PER_CHAT = 50
+
+/** When two rows turn out to be one chat, the surer status wins: membership, then what Telegram named. */
+const STATUS_WEIGHT: Record<StoredChat["status"], number> = { joined: 3, candidate: 2, person: 1, missing: 0 }
+export const POSTS_KEPT_DAYS = 90
+
+/** Beside the message store and never inside it: the owner's messages and strangers' posts stay in separate files. */
+export const discoveryPath = (env: NodeJS.ProcessEnv): string => join(dirname(storePath(env)), "discovery.db")
+
+const SCHEMA = `
+  CREATE TABLE IF NOT EXISTS chats (
+    id INTEGER PRIMARY KEY,
+    telegram_id TEXT UNIQUE,
+    username TEXT UNIQUE,
+    invite TEXT UNIQUE,
+    kind TEXT NOT NULL DEFAULT 'unknown',
+    title TEXT,
+    description TEXT,
+    members INTEGER,
+    language TEXT,
+    first_seen TEXT NOT NULL,
+    last_seen TEXT NOT NULL,
+    card_fetched_at TEXT,
+    status TEXT NOT NULL DEFAULT 'candidate'
+  );
+  CREATE TABLE IF NOT EXISTS observations (
+    chat_id INTEGER NOT NULL REFERENCES chats(id),
+    account TEXT NOT NULL,
+    source TEXT NOT NULL,
+    query TEXT NOT NULL DEFAULT '',
+    seen_at TEXT NOT NULL,
+    mentions INTEGER,
+    chats INTEGER,
+    last_mentioned_at TEXT,
+    topic_hits INTEGER,
+    PRIMARY KEY (chat_id, account, source, query)
+  );
+  CREATE TABLE IF NOT EXISTS edges (
+    from_chat INTEGER NOT NULL REFERENCES chats(id),
+    to_chat INTEGER NOT NULL REFERENCES chats(id),
+    kind TEXT NOT NULL,
+    account TEXT NOT NULL,
+    seen INTEGER NOT NULL DEFAULT 1,
+    last_seen TEXT NOT NULL,
+    PRIMARY KEY (from_chat, to_chat, kind, account)
+  );
+  CREATE TABLE IF NOT EXISTS posts (
+    id INTEGER PRIMARY KEY,
+    chat_id INTEGER NOT NULL REFERENCES chats(id),
+    post_id INTEGER NOT NULL,
+    posted_at TEXT,
+    text TEXT NOT NULL,
+    views INTEGER,
+    source TEXT NOT NULL,
+    fetched_at TEXT NOT NULL,
+    UNIQUE (chat_id, post_id)
+  );
+  CREATE TABLE IF NOT EXISTS calls (
+    account TEXT NOT NULL,
+    day TEXT NOT NULL,
+    count INTEGER NOT NULL,
+    PRIMARY KEY (account, day)
+  );
+  CREATE VIRTUAL TABLE IF NOT EXISTS chats_fts USING fts5(
+    title, description, content='chats', content_rowid='id', tokenize='trigram'
+  );
+  CREATE VIRTUAL TABLE IF NOT EXISTS posts_fts USING fts5(text, content='posts', content_rowid='id', tokenize='trigram');
+  CREATE TRIGGER IF NOT EXISTS chats_ai AFTER INSERT ON chats BEGIN
+    INSERT INTO chats_fts(rowid, title, description) VALUES (new.id, new.title, new.description);
+  END;
+  CREATE TRIGGER IF NOT EXISTS chats_au AFTER UPDATE OF title, description ON chats BEGIN
+    INSERT INTO chats_fts(chats_fts, rowid, title, description) VALUES ('delete', old.id, old.title, old.description);
+    INSERT INTO chats_fts(rowid, title, description) VALUES (new.id, new.title, new.description);
+  END;
+  CREATE TRIGGER IF NOT EXISTS chats_ad AFTER DELETE ON chats BEGIN
+    INSERT INTO chats_fts(chats_fts, rowid, title, description) VALUES ('delete', old.id, old.title, old.description);
+  END;
+  CREATE TRIGGER IF NOT EXISTS posts_ai AFTER INSERT ON posts BEGIN
+    INSERT INTO posts_fts(rowid, text) VALUES (new.id, new.text);
+  END;
+  CREATE TRIGGER IF NOT EXISTS posts_ad AFTER DELETE ON posts BEGIN
+    INSERT INTO posts_fts(posts_fts, rowid, text) VALUES ('delete', old.id, old.text);
+  END;
+  CREATE TRIGGER IF NOT EXISTS posts_au AFTER UPDATE OF text ON posts BEGIN
+    INSERT INTO posts_fts(posts_fts, rowid, text) VALUES ('delete', old.id, old.text);
+    INSERT INTO posts_fts(rowid, text) VALUES (new.id, new.text);
+  END;
+`
+
+const CYRILLIC = /\p{Script=Cyrillic}/gu
+const LATIN = /\p{Script=Latin}/gu
+
+/** The script most of the text is written in: a hint for the reader, not a language detector. */
+export const scriptOf = (text: string): string | null => {
+  const cyrillic = text.match(CYRILLIC)?.length ?? 0
+  const latin = text.match(LATIN)?.length ?? 0
+  if (cyrillic + latin < 8) return null
+  return cyrillic >= latin ? "cyrillic" : "latin"
+}
+
+const text = (value: unknown): string | null => (value === null || value === undefined ? null : String(value))
+const number = (value: unknown): number | null => (value === null || value === undefined ? null : Number(value))
+
+export const chatOf = (row: Record<string, unknown>): StoredChat => ({
+  id: Number(row.id),
+  telegramId: text(row.telegram_id),
+  username: text(row.username),
+  invite: text(row.invite),
+  kind: String(row.kind) as ChatKind,
+  title: text(row.title),
+  description: text(row.description),
+  members: number(row.members),
+  language: text(row.language),
+  firstSeen: String(row.first_seen),
+  lastSeen: String(row.last_seen),
+  cardFetchedAt: text(row.card_fetched_at),
+  status: String(row.status) as StoredChat["status"],
+})
+
+export class DiscoveryDb {
+  private constructor(
+    readonly database: CacheDatabase,
+    private readonly now: () => Date,
+  ) {}
+
+  static async open(path: string, now: () => Date = () => new Date()): Promise<DiscoveryDb> {
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
+    const database = await openCache(path)
+    try {
+      database.exec(SCHEMA)
+      // A chat never previewed again would keep its posts for ever; a post without a date ages by when it was read.
+      const oldest = new Date(now().getTime() - POSTS_KEPT_DAYS * 86_400_000).toISOString()
+      database.prepare("DELETE FROM posts WHERE coalesce(posted_at, fetched_at) < ?").run(oldest)
+    } catch (error) {
+      database.close()
+      throw error
+    }
+    return new DiscoveryDb(database, now)
+  }
+
+  close(): void {
+    this.database.close()
+  }
+
+  #stamp(): string {
+    return this.now().toISOString()
+  }
+
+  #matches(facts: ChatFacts): StoredChat[] {
+    const keys: [string, string | undefined][] = [
+      ["telegram_id", facts.telegramId],
+      ["username", facts.username],
+      ["invite", facts.invite],
+    ]
+    const found = new Map<number, StoredChat>()
+    for (const [column, value] of keys) {
+      if (value === undefined) continue
+      const row = this.database.prepare(`SELECT * FROM chats WHERE ${column} = ?`).get(value)
+      if (row) found.set(Number(row.id), chatOf(row))
+    }
+    return [...found.values()].sort((a, b) => a.id - b.id)
+  }
+
+  #find(facts: ChatFacts): StoredChat | undefined {
+    const [first, ...others] = this.#matches(facts)
+    if (!first || others.length === 0) return first
+    this.database.exec("SAVEPOINT merge_chats")
+    try {
+      let kept = first
+      for (const other of others) {
+        this.#merge(kept, other)
+        kept = this.chat(first.id) as StoredChat
+      }
+      this.database.exec("RELEASE merge_chats")
+      return kept
+    } catch (error) {
+      this.database.exec("ROLLBACK TO merge_chats")
+      this.database.exec("RELEASE merge_chats")
+      throw error
+    }
+  }
+
+  /**
+   * A forward names a channel by id, a link by username: once one source knows both, the two rows are one chat. The
+   * older row keeps everything; what the younger knew fills its gaps.
+   */
+  #merge(kept: StoredChat, gone: StoredChat): void {
+    const run = (sql: string, ...values: SqlValue[]) => this.database.prepare(sql).run(...values)
+    for (const table of ["observations", "posts"])
+      run(`UPDATE OR IGNORE ${table} SET chat_id = ? WHERE chat_id = ?`, kept.id, gone.id)
+    run("DELETE FROM posts WHERE chat_id = ?", gone.id)
+    run("DELETE FROM observations WHERE chat_id = ?", gone.id)
+    run("UPDATE OR IGNORE edges SET from_chat = ? WHERE from_chat = ?", kept.id, gone.id)
+    run("UPDATE OR IGNORE edges SET to_chat = ? WHERE to_chat = ?", kept.id, gone.id)
+    run("DELETE FROM edges WHERE from_chat = ? OR to_chat = ? OR from_chat = to_chat", gone.id, gone.id)
+    run("DELETE FROM chats WHERE id = ?", gone.id)
+    const fill: [string, SqlValue | null, unknown][] = [
+      ["telegram_id", gone.telegramId, kept.telegramId],
+      ["username", gone.username, kept.username],
+      ["invite", gone.invite, kept.invite],
+      ["title", gone.title, kept.title],
+      ["description", gone.description, kept.description],
+      ["members", gone.members, kept.members],
+      ["card_fetched_at", gone.cardFetchedAt, kept.cardFetchedAt],
+    ]
+    for (const [column, value, current] of fill)
+      if (value !== null && (current === null || current === undefined))
+        run(`UPDATE chats SET ${column} = ? WHERE id = ?`, value, kept.id)
+    if (kept.kind === "unknown" && gone.kind !== "unknown")
+      run("UPDATE chats SET kind = ? WHERE id = ?", gone.kind, kept.id)
+    if (STATUS_WEIGHT[gone.status] > STATUS_WEIGHT[kept.status])
+      run("UPDATE chats SET status = ? WHERE id = ?", gone.status, kept.id)
+  }
+
+  chat(id: number): StoredChat | undefined {
+    const row = this.database.prepare("SELECT * FROM chats WHERE id = ?").get(id)
+    return row ? chatOf(row) : undefined
+  }
+
+  chatByUsername(username: string): StoredChat | undefined {
+    return this.#find({ username })
+  }
+
+  /** One row per chat, whichever of its id, username or invite a source knew; known facts are kept unless replaced. */
+  saveChat(facts: ChatFacts): StoredChat {
+    const now = this.#stamp()
+    const found = this.#find(facts)
+    const status = facts.joined === true ? "joined" : undefined
+    const language = scriptOf(`${facts.title ?? ""} ${facts.description ?? ""}`)
+    if (!found) {
+      const row = this.database
+        .prepare(
+          `INSERT INTO chats (telegram_id, username, invite, kind, title, description, members, language, first_seen,
+             last_seen, status)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+        )
+        .get(
+          facts.telegramId ?? null,
+          facts.username ?? null,
+          facts.invite ?? null,
+          facts.kind ?? "unknown",
+          facts.title ?? null,
+          facts.description ?? null,
+          facts.members ?? null,
+          language,
+          now,
+          now,
+          status ?? "candidate",
+        )
+      return chatOf(row as Record<string, unknown>)
+    }
+    const changes: [string, SqlValue][] = [["last_seen", now]]
+    const set = (column: string, value: SqlValue | undefined, current: unknown) => {
+      if (value !== undefined && value !== current) changes.push([column, value])
+    }
+    // #find merged every row these keys name, so a key the row lacks is no other row's either.
+    if (facts.telegramId !== undefined && found.telegramId === null) changes.push(["telegram_id", facts.telegramId])
+    if (facts.username !== undefined && found.username === null) changes.push(["username", facts.username])
+    if (facts.invite !== undefined && found.invite === null) changes.push(["invite", facts.invite])
+    if (facts.kind !== undefined && facts.kind !== "unknown") set("kind", facts.kind, found.kind)
+    set("title", facts.title, found.title)
+    set("description", facts.description, found.description)
+    set("members", facts.members, found.members)
+    if (language) set("language", language, found.language)
+    if (status) set("status", status, found.status)
+    // Telegram itself naming the chat outweighs a preview page that showed nothing.
+    else if (facts.telegramId !== undefined && (found.status === "missing" || found.status === "person"))
+      set("status", "candidate", found.status)
+    const row = this.database
+      .prepare(`UPDATE chats SET ${changes.map(([column]) => `${column} = ?`).join(", ")} WHERE id = ? RETURNING *`)
+      .get(...changes.map(([, value]) => value), found.id)
+    return chatOf(row as Record<string, unknown>)
+  }
+
+  markStatus(chatId: number, status: StoredChat["status"]): void {
+    this.database.prepare("UPDATE chats SET status = ? WHERE id = ?").run(status, chatId)
+  }
+
+  markCardFetched(chatId: number): void {
+    this.database.prepare("UPDATE chats SET card_fetched_at = ? WHERE id = ?").run(this.#stamp(), chatId)
+  }
+
+  observe(chatId: number, account: string, observation: Observation): void {
+    this.database
+      .prepare(
+        `INSERT INTO observations (chat_id, account, source, query, seen_at, mentions, chats, last_mentioned_at,
+           topic_hits)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (chat_id, account, source, query) DO UPDATE SET
+           seen_at = excluded.seen_at,
+           mentions = coalesce(excluded.mentions, mentions),
+           chats = coalesce(excluded.chats, chats),
+           last_mentioned_at = coalesce(excluded.last_mentioned_at, last_mentioned_at),
+           topic_hits = coalesce(excluded.topic_hits, topic_hits)`,
+      )
+      .run(
+        chatId,
+        account,
+        observation.source,
+        observation.query ?? "",
+        this.#stamp(),
+        observation.mentions ?? null,
+        observation.chats ?? null,
+        observation.lastMentionedAt ?? null,
+        observation.topicHits ?? null,
+      )
+  }
+
+  /** Own-chat mentions are counted afresh on every scan, for the topic of that scan alone. */
+  forgetOwnMentions(account: string, query: string): void {
+    this.database
+      .prepare("DELETE FROM observations WHERE account = ? AND source = 'own_chats' AND query = ?")
+      .run(account, query)
+  }
+
+  connect(from: number, to: number, kind: EdgeKind, account: string): void {
+    if (from === to) return
+    this.database
+      .prepare(
+        `INSERT INTO edges (from_chat, to_chat, kind, account, last_seen) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (from_chat, to_chat, kind, account) DO UPDATE SET seen = seen + 1, last_seen = excluded.last_seen`,
+      )
+      .run(from, to, kind, account, this.#stamp())
+  }
+
+  /** Keeps the newest posts of a chat within the limits above; a post seen again keeps one row. */
+  savePosts(chatId: number, posts: Omit<StoredPost, "chatId">[], source: Source): void {
+    const now = this.#stamp()
+    const insert = this.database.prepare(
+      `INSERT INTO posts (chat_id, post_id, posted_at, text, views, source, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (chat_id, post_id) DO UPDATE SET text = excluded.text, views = excluded.views,
+         fetched_at = excluded.fetched_at`,
+    )
+    for (const post of posts) insert.run(chatId, post.postId, post.postedAt, post.text, post.views, source, now)
+    const oldest = new Date(this.now().getTime() - POSTS_KEPT_DAYS * 86_400_000).toISOString()
+    this.database
+      .prepare(
+        `DELETE FROM posts WHERE chat_id = ? AND (
+           (posted_at IS NOT NULL AND posted_at < ?)
+           OR id NOT IN (SELECT id FROM posts WHERE chat_id = ? ORDER BY post_id DESC LIMIT ?))`,
+      )
+      .run(chatId, oldest, chatId, POSTS_PER_CHAT)
+  }
+
+  /** Calls this account made today (UTC), and one more counted when `add` is set. */
+  callsToday(account: string, add = 0): number {
+    const day = this.#stamp().slice(0, 10)
+    if (add > 0)
+      this.database
+        .prepare(
+          `INSERT INTO calls (account, day, count) VALUES (?, ?, ?)
+           ON CONFLICT (account, day) DO UPDATE SET count = count + excluded.count`,
+        )
+        .run(account, day, add)
+    const row = this.database.prepare("SELECT count FROM calls WHERE account = ? AND day = ?").get(account, day)
+    return row ? Number(row.count) : 0
+  }
+}

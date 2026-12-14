@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs"
 import { dirname } from "node:path"
 import { CliError, type KeyringStore } from "@wirecat/cli-base"
+import type { FetchLike as WebFetch } from "@wirecat/cli-base/http"
 import {
   asFirstWord,
   type BaseContext,
@@ -41,14 +42,19 @@ export interface Environment extends BaseEnvironment {
   /** Tests hand in a stand-in for Telegram's Bot API. */
   botFetch?: FetchLike
   botHistory?: (options: BotHistoryOptions) => Promise<BotHistoryReader>
+  /** Tests hand in a stand-in for t.me's public pages, and a clock that never really waits. */
+  webFetch?: WebFetch
+  sleep?: (ms: number) => Promise<void>
 }
 
-export type Adapter = MessengerAdapter & Pick<TelegramAdapter, "login">
+export type Adapter = MessengerAdapter & Pick<TelegramAdapter, "login"> & Partial<Pick<TelegramAdapter, "discovery">>
 
 export interface CommandContext extends MessengerContext {
   sessionPath: string
   credentials: ReturnType<typeof apiCredentials>
   open: (credentials?: ApiCredentials) => Promise<Adapter>
+  /** `open` for a profile that has logged in, with the error that says how to log in when it has not. */
+  connect: () => Promise<Adapter>
   proxy: () => ReturnType<typeof resolveProxy>
   withTelegram: MessengerContext["withMessenger"]
 }
@@ -190,12 +196,13 @@ export const TELEGRAM: Messenger = {
 
 export const forCommand = (command: Command): CommandContext => {
   const context = messengerContext(command, TELEGRAM)
-  const { sessionPath, credentials, open, proxy } = telegramOf(command, context)
+  const { sessionPath, credentials, open, connect, proxy } = telegramOf(command, context)
   return {
     ...context,
     sessionPath,
     credentials,
     open,
+    connect: () => connect(),
     proxy,
     withTelegram: context.withMessenger,
   }

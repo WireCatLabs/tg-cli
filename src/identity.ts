@@ -16,7 +16,7 @@ export const TG: AppIdentity = {
 }
 
 // What `wcat` and WireCat Desktop show before the tool is installed; src/wcat.ts adds the permission keys. `hosts` is
-// what hostFetch holds tg's HTTP to (the Bot API, app registration). MTProto runs over GramJS's own sockets, not HTTP.
+// what hostFetch holds tg's HTTP to (the Bot API, app registration, `discover`'s public t.me previews). MTProto runs over GramJS's own sockets, not HTTP.
 export const DESKTOP: ManifestIdentity & { hosts: readonly string[] } = {
   ...TG,
   docs: "https://github.com/WireCatLabs/tg-cli#readme",
@@ -41,6 +41,6 @@ export const DESKTOP: ManifestIdentity & { hosts: readonly string[] } = {
     choices: ["15m", "30m", "1h", "2h", "3h", "4h", "8h", "24h"],
     args: ["messages", "sync", "--all", "--timeout", "50m"],
   },
-  hosts: ["api.telegram.org", "my.telegram.org"],
+  hosts: ["api.telegram.org", "my.telegram.org", "t.me"],
   userHosts: "the proxy you set for Telegram, if any",
 }

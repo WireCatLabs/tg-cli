@@ -43,6 +43,7 @@ import {
   type TopicChange,
   type Transcript,
 } from "@wirecat/cli-core"
+import type { DiscoveryTelegram } from "../discover/port.js"
 import type { ProxyServer } from "../proxy.js"
 import * as account from "./account.js"
 import * as bots from "./bots.js"
@@ -51,6 +52,7 @@ import * as chats from "./chats.js"
 import { commentsOf, discussionOf } from "./comments.js"
 import * as contacts from "./contacts.js"
 import type { ApiCredentials } from "./credentials.js"
+import { telegramDiscovery } from "./discovery.js"
 import { backgroundError, toCliError } from "./errors.js"
 import {
   type Check,
@@ -630,6 +632,10 @@ export class TelegramAdapter {
 
   endOtherSessions(): Promise<AccountSession[]> {
     return login.endOtherSessions(this.#feature)
+  }
+
+  discovery(): DiscoveryTelegram {
+    return telegramDiscovery(this.#feature)
   }
 
   async #call<T>(work: () => Promise<T>): Promise<T> {

@@ -1,0 +1,51 @@
+export type ChatKind = "channel" | "group" | "unknown"
+
+/** A public chat as Telegram's directory describes it; `telegramId` is the marked id (`-100…`). */
+export interface PublicChat {
+  telegramId: string
+  username?: string
+  kind: ChatKind
+  title: string
+  members?: number
+  /** Whether the account is in it: a candidate it already reads is not a discovery. */
+  joined: boolean
+}
+
+export interface FullChannel {
+  about?: string
+  members?: number
+  /** The channel's discussion group, or the channel a discussion group belongs to. */
+  linked?: PublicChat
+}
+
+export interface PostSearchQuota {
+  free: boolean
+  totalDaily: number
+  remains: number
+  /** When the free quota comes back, ISO 8601. */
+  waitTill?: string
+  /** What one more search costs now, in Stars. */
+  stars: number
+}
+
+export interface FoundPost {
+  chat: PublicChat
+  postId: number
+  postedAt: string
+  text: string
+  views?: number
+}
+
+/**
+ * What discovery asks Telegram, in the domain's words. Only `searchPublic` and `searchPosts` take free text; every
+ * other call names a chat Telegram already handed back or a username.
+ */
+export interface DiscoveryTelegram {
+  searchPublic(query: string, limit: number): Promise<PublicChat[]>
+  resolveUsername(username: string): Promise<PublicChat | undefined>
+  recommendations(telegramId: string): Promise<PublicChat[]>
+  fullChannel(telegramId: string): Promise<FullChannel>
+  postSearchQuota(query: string): Promise<PostSearchQuota>
+  /** `stars` is the price `postSearchQuota` reported, passed only when the owner allowed spending it. */
+  searchPosts(query: string, options: { limit: number; stars?: number }): Promise<FoundPost[]>
+}

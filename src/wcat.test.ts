@@ -16,7 +16,7 @@ it("the shipped manifest is what pnpm generate builds now, with the hosts tg rea
   })
 
   expect(readFileSync(new URL("../contracts/wirecat.json", import.meta.url), "utf8")).toBe(manifestText(manifest))
-  expect(manifest.network?.hosts).toEqual(["api.telegram.org", "my.telegram.org", ...SHARED_HOSTS])
+  expect(manifest.network?.hosts).toEqual(["api.telegram.org", "my.telegram.org", "t.me", ...SHARED_HOSTS])
 })
 
 it("tg's HTTP refuses a host the manifest does not list before anything is sent", async () => {

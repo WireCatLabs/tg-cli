@@ -1,0 +1,106 @@
+# Discover public chats
+
+Use this page when you look for public channels and groups you are not in yet: groups where people
+ask for a designer, channels that post jobs in your city, the chat behind a channel you read. `tg`
+finds candidates, ranks them on your computer, and tells you why each one matched. It never joins a
+chat and never sends anything. Each result carries the exact command to read or join it, for you to
+run when you decide to.
+
+Words this page uses:
+
+- **Candidate**: a public channel or group that matched the topic and that this account is not in.
+- **Preview**: the public page `https://t.me/s/<name>` that shows a channel's latest posts to anyone,
+  without a login.
+- **Recommendation**: a channel that Telegram itself shows as similar to another channel.
+- **discovery.db**: the file where `discover` keeps what it found, beside the local store
+  ([the local store](archive.md)). It never writes into the store.
+
+## What you can do
+
+| Task | Command |
+|---|---|
+| Find channels and groups about a topic | `tg personal discover chats "дизайнер" --also "designer,UI/UX"` |
+| Rank again what was already found, asking nobody | `tg personal discover chats "дизайнер" --offline` |
+| Find posts about a topic in the channels found | `tg personal discover messages "ищу дизайнера"` |
+| Also ask Telegram's search over all public posts | `tg personal discover messages "need a designer" --online` |
+| Read a candidate's recent history | the `read` command in the result, such as `tg personal messages sync --last 100 @name` |
+| Join a candidate | the `join` command in the result, such as `tg personal chats join https://t.me/name` |
+
+Write the topic the way people write it in a group's title or a post. Search is by letters, not by
+meaning, and it does not translate: add the other languages and spellings with `--also`.
+
+## Where candidates come from
+
+`discover chats` uses four sources, cheapest first, and records which source found each chat:
+
+1. **Your own chats** (`own_chats`). Links, `@names` and forwarded channels in the messages and chat
+   descriptions already in the local store. No request is made. A name counts when it appears in two
+   of your chats, or next to the topic. Only counts are kept, never message text. Invite links
+   (`t.me/+…`) from your chats are left out: they may lead to private chats.
+2. **Telegram's search** (`contacts_search`). Telegram's search by title and username, for the topic
+   and for each `--also` word. It finds public chats you are not in, about 20 a word.
+3. **Previews** (`web_preview`). The `t.me/s/<name>` page of the best candidates, read without a login:
+   the title, the description, the member count, and the latest posts. One page every 2 to 3 seconds,
+   at most `--max-pages` (20) a run, and a chat's page is read again only after 7 days.
+4. **Recommendations** (`recommendation`, `linked_chat`). For the best channels (`--max-chats`, 5),
+   the channels Telegram recommends next to them, and the discussion group linked to each. `--depth 2`
+   also asks for the neighbours of the neighbours.
+
+Groups do not show their posts on a preview page, so a group is ranked by its title, description and
+the other sources. A person's name is dropped.
+
+## Reading the results
+
+```text
+  1. https://t.me/ux_designers_es  group  1200 members  Дизайнеры Испании
+     why: title has "дизайнер", "designer"; Telegram's search finds it for "дизайнер"
+     found by: contacts_search, web_preview
+```
+
+`--json` adds the score, the description, the language guess (Cyrillic or Latin), when the chat was
+first and last seen, and the `read` and `join` commands. Results come in pages: `--limit` and
+`--page`, with a `# more:` line when there are more. Page 2 and later rank what is kept and ask
+nobody.
+
+The score adds up, in this order of weight: the topic's words in the title or username, in the
+description, in the kept posts; Telegram's search finding it; your chats naming it; being recommended
+next to, or linked from, a chat that matched; and a little for size.
+
+## Posts
+
+`discover messages` searches the posts kept from previews, at most 50 per channel and none older than
+90 days, and returns each post's `t.me/<name>/<id>` link.
+
+`--online` also asks Telegram's search over all public channels' posts, on page 1 only. It needs
+Telegram Premium; without it, `tg` says so and answers from the kept posts. Telegram gives a few
+free searches a day. `tg` checks how many are left before every search and prints it. A search past
+the free ones costs Telegram Stars: `tg` then only reports the price, and runs it only with
+`--allow-stars <max>` when the price is at most that, and then prints what it cost. An agent over
+MCP can never spend Stars.
+
+If t.me answers a preview with an error, that one chat is skipped. If t.me asks to slow down or
+redirects elsewhere, the previews stop for this run, and Telegram's own steps go on.
+
+## Pace and waits
+
+`discover` makes few requests and spaces them. Two settings of the profile control it
+([configuration reference](configuration-reference.md)):
+
+- `discover_pace`: seconds between two calls to Telegram, 3 by default, give or take a quarter.
+  `tg personal config set discover_pace 5`
+- `discover_daily_cap`: the most calls in a day, 200 by default; `0` means no cap.
+
+Previews have their own pace of about one page every 2.5 seconds.
+
+When Telegram asks to wait up to a minute, `tg` waits once and goes on. A longer wait stops the run:
+the results found so far are shown, with a line that says when to try again. The wait is kept under
+`flood` ([limits and waits](limits.md)), so the next run uses only your own chats until it is over.
+`discover` never switches accounts and never uses a proxy of its own.
+
+## What it does not do
+
+- It does not join, read history through your account, or send anything.
+- It does not crawl all of Telegram or use a paid catalogue.
+- It does not translate the topic. Add the words in other languages with `--also`.
+- It does not search by meaning. A chat whose title and posts use other words is found only through
+  your own chats or a recommendation.

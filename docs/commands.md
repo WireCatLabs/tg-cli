@@ -3402,7 +3402,7 @@ the store file: where it is, its size, its schema against the one this tool spea
 tg store info
 ```
 
-**Returns:** store info — path, exists, schema, opens, error, bytes, journal_mode, pages, and 12 more; every field: tg commands info store info
+**Returns:** store info — path, exists, schema, opens, error, bytes, journal_mode, pages, and 13 more; every field: tg commands info store info
 
 **Example:** `tg personal store info`
 
@@ -3471,6 +3471,25 @@ tg store backup <file> [options]
 **Returns:** store backup — path, from, bytes, schema, rows, encrypted; every field: tg commands info store backup
 
 **Example:** `tg personal store backup ./backup.db`
+
+### `tg store compact`
+
+copy the store into a new file without its free pages, with each table's pages together, check the copy and put it in place; needs about the store's used size free beside it, and nothing else may have the store open. Faster cold searches and a smaller file; loses nothing
+
+**Changes something on this computer only.**
+
+```sh
+tg store compact [options]
+```
+
+| Option | What it does |
+|---|---|
+| `--dry-run` | say how much it would give back and whether it fits, and change nothing. |
+| `--keep-copy` | keep the store as it was beside the new one, as <store>.pre-compact. |
+
+**Returns:** store compact — path, exists, dry_run, bytes, page_size, pages, free_pages, free_percent, and 17 more; every field: tg commands info store compact
+
+**Example:** `tg personal store compact --dry-run`
 
 ### `tg store restore`
 
@@ -5869,6 +5888,61 @@ tg searches clear
 
 **Example:** `tg personal searches clear`
 
+## `tg discover`
+
+find public chats this account is not in, and their posts; joins nothing
+
+### `tg discover chats`
+
+public channels and groups about a topic that this account is not in, each with why it matched and where it was found. Sources: links, @names and forwards in your own stored chats (no request), Telegram's search by title and username for the topic and each --also word, t.me previews of the best candidates, and channels Telegram recommends next to the best channels, with their discussion groups. Calls to Telegram are paced by the discover_pace setting (seconds, default 3) and stop at discover_daily_cap a day (default 200) or at the first wait over a minute. Everything found is kept in discovery.db beside the store, never in it. Joins and sends nothing; --offline and --page 2 on rank what is kept
+
+**Changes something on this computer only.**
+
+```sh
+tg discover chats <topic> [options]
+```
+
+| Argument | | What it is |
+|---|---|---|
+| `topic` | required | what to look for, as people would write it in a title or a post. |
+
+| Option | What it does |
+|---|---|
+| `--limit <n>` | how many to show. |
+| `--page <n>` | which page, starting at 1. |
+| `--all` | every row, no paging. |
+| `--also <words>` | more words for the same topic, comma-separated; each is searched as it is written. |
+| `--max-chats <n>` | at most this many of the best channels asked for similar channels and their discussion group. Default: `5`. |
+| `--depth <n>` | hops of recommendations: 1, or 2 for the neighbours of neighbours. Default: `1`. |
+| `--max-pages <pages>` | at most this many t.me previews read, without a login (0: none). Default: `20`. |
+
+**Example:** `tg personal discover chats "дизайнер" --also "designer,UI/UX"`, `tg personal discover chats "freelance valencia" --offline`
+
+### `tg discover messages`
+
+posts about a topic in public channels this account is not in, each with its t.me link. Searches the posts kept in discovery.db (filled by `discover chats` previews); --online also asks Telegram's search over all public channels' posts, which needs Telegram Premium and has a free daily quota. A search past the quota costs Stars and runs only with --allow-stars, at most that many; an agent over MCP never spends Stars
+
+**Changes something on this computer only.**
+
+```sh
+tg discover messages <topic> [options]
+```
+
+| Argument | | What it is |
+|---|---|---|
+| `topic` | required | words a post would contain. |
+
+| Option | What it does |
+|---|---|
+| `--limit <n>` | how many to show. |
+| `--page <n>` | which page, starting at 1. |
+| `--all` | every row, no paging. |
+| `--also <words>` | more words for the same topic, comma-separated; searched in the kept posts only. |
+| `--online` | also ask Telegram's post search for the topic; its quota is checked first, every time. |
+| `--allow-stars <max>` | with --online: pay up to this many Stars when today's free searches are used up. |
+
+**Example:** `tg personal discover messages "ищу дизайнера" --also "нужен дизайнер"`, `tg personal discover messages "need a designer" --online`
+
 ## `tg flood`
 
 the waits Telegram asked this profile to keep, and a hold on its writes
@@ -6309,7 +6383,7 @@ tg config set <setting> <value> [options]
 
 | Argument | | What it is |
 |---|---|---|
-| `setting` | required | one of: limit, timeout_ms, color, sender_colors, record, record_input, keep_runs_for_days, keep_successful_runs_for_days, keep_store_runs_for_days, runs_size_limit_mb, permissions, sends_per_hour, requests_per_minute, transcribe_with, speech_model, search_catch_up, history_dialog_days, history_group_days, history_group_members_max, history_muted, picture_search, search_reranker, embedding_provider, embedding_model, embedding_base_url, embedding_dims, models, proxy, read_other_bots, update_check, skill_hint, writes, writes.all, search_stemmers.cyrillic, search_stemmers.latin, owner_languages, phone_countries, task_categories.<name>, task_agent_close, task_agent_close_min, task_first_pass_per_chat, long_command_timeout, vector_backend, account_groups.<name>, crm.<provider>:<account>.links, crm.<provider>:<account>.company-types, crm.<provider>:<account>.scope, crm.<provider>:<account>.unassigned, crm.<provider>:<account>.self, crm.<provider>:<account>.stage-tasks, crm.<provider>:<account>.activities, crm.<provider>:<account>.owner-link, crm.<provider>:<account>.files.max_files, crm.<provider>:<account>.files.max_file_mb, crm.<provider>:<account>.files.max_run_mb, crm.<provider>:<account>.files.run_minutes, crm.<provider>:<account>.files.days, crm.<provider>:<account>.files.max_total_mb. |
+| `setting` | required | one of: limit, timeout_ms, color, sender_colors, record, record_input, keep_runs_for_days, keep_successful_runs_for_days, keep_store_runs_for_days, runs_size_limit_mb, permissions, sends_per_hour, requests_per_minute, transcribe_with, speech_model, search_catch_up, history_dialog_days, history_group_days, history_group_members_max, history_muted, picture_search, search_reranker, embedding_provider, embedding_model, embedding_base_url, embedding_dims, models, proxy, discover_pace, discover_daily_cap, read_other_bots, update_check, skill_hint, writes, writes.all, search_stemmers.cyrillic, search_stemmers.latin, owner_languages, phone_countries, task_categories.<name>, task_agent_close, task_agent_close_min, task_first_pass_per_chat, long_command_timeout, vector_backend, store_compact, account_groups.<name>, crm.<provider>:<account>.links, crm.<provider>:<account>.company-types, crm.<provider>:<account>.scope, crm.<provider>:<account>.unassigned, crm.<provider>:<account>.self, crm.<provider>:<account>.stage-tasks, crm.<provider>:<account>.activities, crm.<provider>:<account>.owner-link, crm.<provider>:<account>.files.max_files, crm.<provider>:<account>.files.max_file_mb, crm.<provider>:<account>.files.max_run_mb, crm.<provider>:<account>.files.run_minutes, crm.<provider>:<account>.files.days, crm.<provider>:<account>.files.max_total_mb. |
 | `value` | required | a number, true or false; for a group tg:work,max:Alice,email:me@x. |
 
 | Option | What it does |
@@ -6332,7 +6406,7 @@ tg config unset <setting> [options]
 
 | Argument | | What it is |
 |---|---|---|
-| `setting` | required | one of: limit, timeout_ms, color, sender_colors, record, record_input, keep_runs_for_days, keep_successful_runs_for_days, keep_store_runs_for_days, runs_size_limit_mb, permissions, sends_per_hour, requests_per_minute, transcribe_with, speech_model, search_catch_up, history_dialog_days, history_group_days, history_group_members_max, history_muted, picture_search, search_reranker, embedding_provider, embedding_model, embedding_base_url, embedding_dims, models, proxy, read_other_bots, update_check, skill_hint, writes, writes.all, search_stemmers.cyrillic, search_stemmers.latin, owner_languages, phone_countries, task_categories.<name>, task_agent_close, task_agent_close_min, task_first_pass_per_chat, long_command_timeout, vector_backend, account_groups.<name>, crm.<provider>:<account>.links, crm.<provider>:<account>.company-types, crm.<provider>:<account>.scope, crm.<provider>:<account>.unassigned, crm.<provider>:<account>.self, crm.<provider>:<account>.stage-tasks, crm.<provider>:<account>.activities, crm.<provider>:<account>.owner-link, crm.<provider>:<account>.files.max_files, crm.<provider>:<account>.files.max_file_mb, crm.<provider>:<account>.files.max_run_mb, crm.<provider>:<account>.files.run_minutes, crm.<provider>:<account>.files.days, crm.<provider>:<account>.files.max_total_mb. |
+| `setting` | required | one of: limit, timeout_ms, color, sender_colors, record, record_input, keep_runs_for_days, keep_successful_runs_for_days, keep_store_runs_for_days, runs_size_limit_mb, permissions, sends_per_hour, requests_per_minute, transcribe_with, speech_model, search_catch_up, history_dialog_days, history_group_days, history_group_members_max, history_muted, picture_search, search_reranker, embedding_provider, embedding_model, embedding_base_url, embedding_dims, models, proxy, discover_pace, discover_daily_cap, read_other_bots, update_check, skill_hint, writes, writes.all, search_stemmers.cyrillic, search_stemmers.latin, owner_languages, phone_countries, task_categories.<name>, task_agent_close, task_agent_close_min, task_first_pass_per_chat, long_command_timeout, vector_backend, store_compact, account_groups.<name>, crm.<provider>:<account>.links, crm.<provider>:<account>.company-types, crm.<provider>:<account>.scope, crm.<provider>:<account>.unassigned, crm.<provider>:<account>.self, crm.<provider>:<account>.stage-tasks, crm.<provider>:<account>.activities, crm.<provider>:<account>.owner-link, crm.<provider>:<account>.files.max_files, crm.<provider>:<account>.files.max_file_mb, crm.<provider>:<account>.files.max_run_mb, crm.<provider>:<account>.files.run_minutes, crm.<provider>:<account>.files.days, crm.<provider>:<account>.files.max_total_mb. |
 
 | Option | What it does |
 |---|---|

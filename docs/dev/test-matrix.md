@@ -7,7 +7,7 @@ ran it · ⛔ not tested offline, with the reason and where it is checked instea
 Measured from the test run (`coverage/argv.jsonl`), not searched for — see
 [TESTING.md](TESTING.md) for how, and for the states and failures that cut across commands.
 
-**2418 ✅ · 157 ⛔ · 0 ❌** — 549 commands, 2026 options.
+**2434 ✅ · 159 ⛔ · 0 ❌** — 552 commands, 2041 options.
 
 | Command | Option | | Note |
 |---|---|---|---|
@@ -430,6 +430,9 @@ Measured from the test run (`coverage/argv.jsonl`), not searched for — see
 | `store rebuild` |  | ✅ |  |
 | `store backup` |  | ✅ |  |
 | `store backup` | `--encrypt` | ✅ |  |
+| `store compact` |  | ✅ |  |
+| `store compact` | `--dry-run` | ⛔ | cli-core 3.22.2 src/cli/messenger/store-compact.test.ts drives the shared command the CLI mounts, on a store file |
+| `store compact` | `--keep-copy` | ⛔ | cli-core 3.22.2 src/cli/messenger/store-compact.test.ts drives the shared command the CLI mounts, on a store file |
 | `store restore` |  | ✅ |  |
 | `store decrypt` |  | ✅ |  |
 | `store decrypt` | `--output` | ✅ |  |
@@ -890,6 +893,21 @@ Measured from the test run (`coverage/argv.jsonl`), not searched for — see
 | `searches history` | `--all` | ✅ |  |
 | `searches delete` |  | ✅ |  |
 | `searches clear` |  | ✅ |  |
+| `discover chats` |  | ✅ |  |
+| `discover chats` | `--limit` | ✅ |  |
+| `discover chats` | `--page` | ✅ |  |
+| `discover chats` | `--all` | ✅ |  |
+| `discover chats` | `--also` | ✅ |  |
+| `discover chats` | `--max-chats` | ✅ |  |
+| `discover chats` | `--depth` | ✅ |  |
+| `discover chats` | `--max-pages` | ✅ |  |
+| `discover messages` |  | ✅ |  |
+| `discover messages` | `--limit` | ✅ |  |
+| `discover messages` | `--page` | ✅ |  |
+| `discover messages` | `--all` | ✅ |  |
+| `discover messages` | `--also` | ✅ |  |
+| `discover messages` | `--online` | ✅ |  |
+| `discover messages` | `--allow-stars` | ✅ |  |
 | `flood clear` |  | ✅ |  |
 | `replies add` |  | ✅ |  |
 | `replies on` |  | ✅ |  |

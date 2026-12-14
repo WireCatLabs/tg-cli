@@ -5,5 +5,47 @@
     "reason": "undici supplies only the SOCKS5 and HTTP proxy agents and the fetch that uses them. Every request through them still passes hostFetch (src/http.ts, called by the Bot API transport and app registration), so a host outside network.hosts is refused before the proxy is reached.",
     "owner": "@WireCatLabs",
     "review_after": "2027-05-08"
+  },
+  {
+    "rule": "unknown-resource",
+    "target": "discover",
+    "reason": "The owner chose `discover chats` and `discover messages` (2026-12-14): a group for public chats the account is not in, kept apart from `chats` and `search`, which read only what the account is in.",
+    "owner": "@WireCatLabs",
+    "review_after": "2027-06-14"
+  },
+  {
+    "rule": "unknown-verb",
+    "target": "discover chats",
+    "reason": "Command name chosen by the owner (2026-12-14); the object names what is found, as `search messages` does.",
+    "owner": "@WireCatLabs",
+    "review_after": "2027-06-14"
+  },
+  {
+    "rule": "unknown-verb",
+    "target": "discover messages",
+    "reason": "Command name chosen by the owner (2026-12-14); the object names what is found, as `search messages` does.",
+    "owner": "@WireCatLabs",
+    "review_after": "2027-06-14"
+  },
+  {
+    "rule": "option-role",
+    "target": "discover chats --also",
+    "reason": "More search words for one topic, each searched as written; no vocabulary flag means extra query terms, and --query would read as a replacement.",
+    "owner": "@WireCatLabs",
+    "review_after": "2027-06-14"
+  },
+  {
+    "rule": "option-role",
+    "target": "discover messages --also",
+    "reason": "More search words for one topic, each searched as written; no vocabulary flag means extra query terms, and --query would read as a replacement.",
+    "owner": "@WireCatLabs",
+    "review_after": "2027-06-14"
+  },
+  {
+    "rule": "option-role",
+    "target": "discover messages --allow-stars",
+    "reason": "A spending ceiling in Telegram Stars, named by the owner; --max-cost is in US dollars, and Stars must never be spent without this exact flag.",
+    "owner": "@WireCatLabs",
+    "review_after": "2027-06-14"
   }
 ]
