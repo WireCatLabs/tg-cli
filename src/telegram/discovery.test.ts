@@ -61,6 +61,7 @@ describe("telegramDiscovery", () => {
         title: "Synthetic 11",
         members: 300,
         joined: false,
+        left: true,
       },
       { telegramId: "-1000000000012", username: "group_twelve", kind: "group", title: "Synthetic 12", joined: true },
     ])

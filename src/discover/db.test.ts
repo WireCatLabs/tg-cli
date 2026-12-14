@@ -128,22 +128,28 @@ describe("discovery.db", () => {
       db.observe(onTopic.id, "1", { source: "mentioned_on_preview", query: "some_page_q" })
       const other = db.saveChat({ username: "someone_q" })
       db.observe(other.id, "1", { source: "mentioned_on_preview", query: "some_page_q" })
-      const [ranked, ...rest] = rankChats(db, "1", ["designer"])
-      expect(rest).toEqual([])
-      expect(ranked).toMatchObject({ sources: ["mentioned_on_preview"], maybePerson: false })
-      expect(ranked?.why).toEqual(['username has "designer"', "named on the t.me page of @some_page_q"])
+      const page = db.saveChat({ username: "old_page_q", kind: "channel" })
+      const fromOldRun = db.saveChat({ username: "designer_old_q" })
+      db.connect(page.id, fromOldRun.id, "link", "1")
+      const ranked = rankChats(db, "1", ["designer"])
+      expect(ranked.map((one) => one.chat.username).slice(0, 2)).toEqual(["designer_hub_q", "designer_old_q"])
+      expect(ranked[0]).toMatchObject({ sources: ["mentioned_on_preview"], maybePerson: false })
+      expect(ranked[0]?.why).toEqual(['username has "designer"', "named on the t.me page of @some_page_q"])
+      expect(ranked[1]).toMatchObject({ sources: ["mentioned_on_preview"] })
+      expect(ranked[1]?.why).toContain("named on the t.me page of @old_page_q")
     } finally {
       db.close()
     }
   })
 
-  it("ends an old `joined` when Telegram says by id that the account is not in the chat", async () => {
+  it("ends an old `joined` only when Telegram says the account left", async () => {
     const db = await open()
     try {
       const chat = db.saveChat({ telegramId: "-1007770020", username: "left_one", joined: true })
       expect(chat.status).toBe("joined")
       expect(db.saveChat({ username: "left_one", joined: false }).status).toBe("joined")
-      expect(db.saveChat({ telegramId: "-1007770020", joined: false }).status).toBe("candidate")
+      expect(db.saveChat({ telegramId: "-1007770020", joined: false }).status).toBe("joined")
+      expect(db.saveChat({ telegramId: "-1007770020", joined: false, left: true }).status).toBe("candidate")
     } finally {
       db.close()
     }

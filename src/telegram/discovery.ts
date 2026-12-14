@@ -25,6 +25,7 @@ const publicChatOf = (chat: RawChannel): PublicChat => {
     title: chat.title,
     ...(chat.participantsCount === undefined ? {} : { members: chat.participantsCount }),
     joined: chat.left !== true && chat.min !== true,
+    ...(chat.left === true ? { left: true } : {}),
   }
 }
 

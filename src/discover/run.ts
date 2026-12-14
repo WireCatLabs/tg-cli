@@ -61,6 +61,7 @@ const factsOf = (chat: PublicChat, membership: Membership): ChatFacts => ({
     chat.joined ||
     membership.telegramIds.has(chat.telegramId) ||
     (chat.username !== undefined && membership.usernames.has(chat.username)),
+  ...(chat.left ? { left: true } : {}),
 })
 
 const referenceFacts = (reference: ChatReference, membership: Membership): ChatFacts =>

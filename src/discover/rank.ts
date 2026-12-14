@@ -66,6 +66,8 @@ const EDGE_WORDS: Record<string, string> = {
   link: "linked from",
 }
 
+const PREVIEW_SOURCE: Record<string, Source> = { link: "mentioned_on_preview", forward: "forwarded_on_preview" }
+
 const nameOf = (chat: StoredChat | undefined): string =>
   chat?.username ? `@${chat.username}` : (chat?.title ?? (chat?.telegramId ? `chat ${chat.telegramId}` : "a chat"))
 
@@ -145,6 +147,12 @@ export const rankChats = (db: DiscoveryDb, account: string, terms: readonly stri
   const graph = new Map<number, number>()
   for (const edge of edges) {
     const [from, to, kind] = [Number(edge.from_chat), Number(edge.to_chat), String(edge.kind)]
+    // Previews made by 0.149 left only these edges; they say the same as the observations made since.
+    const [named, page] = kind === "link" ? [to, byId.get(from)] : kind === "forward" ? [from, byId.get(to)] : []
+    if (named !== undefined && page?.username) {
+      sources.set(named, new Set([...(sources.get(named) ?? []), PREVIEW_SOURCE[kind] as Source]))
+      namedOn.set(named, new Set([...(namedOn.get(named) ?? []), page.username]))
+    }
     for (const [near, seed] of [
       [to, from],
       [from, to],

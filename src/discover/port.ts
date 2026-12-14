@@ -9,6 +9,8 @@ export interface PublicChat {
   members?: number
   /** Whether the account is in it: a candidate it already reads is not a discovery. */
   joined: boolean
+  /** Telegram says the account was in it and left. */
+  left?: boolean
 }
 
 export interface FullChannel {

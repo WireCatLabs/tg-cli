@@ -29,6 +29,8 @@ export interface ChatFacts {
   description?: string
   members?: number
   joined?: boolean
+  /** Telegram says the account left it. */
+  left?: boolean
 }
 
 export interface StoredChat {
@@ -337,11 +339,11 @@ export class DiscoveryDb {
     set("members", facts.members, found.members)
     if (language) set("language", language, found.language)
     if (status) set("status", status, found.status)
-    // Telegram itself naming the chat outweighs a preview page that showed nothing. A fact by id that says the
-    // account is not in it ends an old `joined`; a username's absence from the store says nothing.
+    // Telegram itself naming the chat outweighs a preview page that showed nothing. Only Telegram saying the account
+    // left ends an old `joined`: a chat missing from the store, or a `min` copy of it, says nothing.
     else if (
       facts.telegramId !== undefined &&
-      (found.status === "missing" || found.status === "person" || (found.status === "joined" && facts.joined === false))
+      (found.status === "missing" || found.status === "person" || (found.status === "joined" && facts.left === true))
     )
       set("status", "candidate", found.status)
     const row = this.database

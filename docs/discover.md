@@ -60,10 +60,11 @@ preview pages were looked up one by one: 31 were channels or groups, 84 were peo
 were unknown to Telegram. The lookups, about 3 to 4 seconds apart, brought no wait from Telegram. That
 was one run, not a limit.
 
-So a name that only a bare `@name` stands for (in your chats or on a preview page), with no title and
-no kind known, is listed after every known chat, with `maybe_person: true` and a line in `why` that
-says so. It gets a preview or a lookup only when nothing better is left. A name that has the topic's
-word in it is ranked as usual. A `t.me/<name>` link or a forward from your chats counts as a chat.
+So a name seen only on a preview page, or only as a bare `@name` in your chats, with no title and no
+kind known, is listed after every known chat, with `maybe_person: true` and a line in `why` that says
+so. A preview page shows every `@name` as a link, so a link there counts the same. Such a name gets a
+preview or a lookup only when nothing better is left. A name that has the topic's word in it is
+ranked as usual. In your own chats, a `t.me/<name>` link or a forward counts as a chat.
 
 ## Reading the results
 
