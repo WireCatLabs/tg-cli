@@ -3,6 +3,31 @@
 Notable changes to `@wirecat/tg-cli`. One section per version, newest first; versions follow
 [semantic versioning](https://semver.org), so before `1.0.0` the command interface may still change.
 
+## 0.149.1 — 14.12.2026
+
+### Added
+
+- **`tg store compact` gives the shared store's free pages back, and `tg serve` compacts it weekly at night.**
+  `--dry-run` says what it would free and the disk it needs; `--keep-copy` keeps the old file. It refuses while another
+  process has the store open or when the copy would not fit. The shared setting `store_compact: off` turns the night
+  compact off, and `store info` shows the last one as `compact`. No store migration (cli-core 3.22.2).
+- **`discover chats "<topic>"` finds public channels and groups this account is not in.** It ranks candidates from
+  the links and forwards in your own stored chats (no request), Telegram's search by title and username, the public
+  `t.me/s/<name>` previews of the best candidates, and the channels Telegram recommends next to them with their
+  discussion groups. Each result says why it matched and which sources found it, and gives the command to read or
+  join it; `discover` itself joins and sends nothing. What it finds is kept in `discovery.db` beside the store.
+- **`discover messages "<topic>"` finds posts in those public channels**, with their `t.me` links. `--online` also
+  asks Telegram's post search, checking the free quota first; a paid search runs only with `--allow-stars <max>`, and
+  never for an agent over MCP.
+- **`discover_pace` and `discover_daily_cap` settings** space `discover`'s calls to Telegram (3 seconds by default)
+  and cap them a day (200). A wait from Telegram longer than a minute stops the run and says when to try again.
+
+### Fixed
+
+- **Schedule and serve units survive a Node or package-manager upgrade.** A unit named the versioned Node and package
+  folders, which the next upgrade removes, and then failed before tg ran. It now starts the installer's program link
+  on PATH; a serve unit left by a removed install is pointed at the one running now (cli-core 3.22.2).
+
 ## 0.149.0 — 13.12.2026
 
 ### Changed — may break callers
