@@ -36,6 +36,20 @@ export interface FoundPost {
   views?: number
 }
 
+/** Where the next page of a post search starts. */
+export interface PostCursor {
+  rate: number
+  telegramId: string
+  postId: number
+}
+
+export interface PostPage {
+  posts: FoundPost[]
+  next?: PostCursor
+  /** The quota as Telegram counts it after this search, when the answer carries it. */
+  quotaAfter?: PostSearchQuota
+}
+
 /**
  * What discovery asks Telegram, in the domain's words. Only `searchPublic` and `searchPosts` take free text; every
  * other call names a chat Telegram already handed back or a username.
@@ -46,6 +60,9 @@ export interface DiscoveryTelegram {
   recommendations(telegramId: string): Promise<PublicChat[]>
   fullChannel(telegramId: string): Promise<FullChannel>
   postSearchQuota(query: string): Promise<PostSearchQuota>
-  /** `stars` is the price `postSearchQuota` reported, passed only when the owner allowed spending it. */
-  searchPosts(query: string, options: { limit: number; stars?: number }): Promise<FoundPost[]>
+  /**
+   * `stars` is the price `postSearchQuota` reported, passed only when the owner allowed spending it. `after` asks
+   * for the next page, which Telegram does not count against the quota.
+   */
+  searchPosts(query: string, options: { limit: number; stars?: number; after?: PostCursor }): Promise<PostPage>
 }

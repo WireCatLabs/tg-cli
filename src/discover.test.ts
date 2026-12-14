@@ -29,6 +29,7 @@ const owned = [
   }),
   message("4", { text: "@design_jobs_vlc там много заказов" }),
   message("5", { text: "@some_person_x привет" }),
+  message("6", { text: "Сдаю квартиру, ищу дизайнера для ремонта\nзвоните\nпо всем вопросам @flat_agent_synth" }),
 ]
 
 const group = (telegramId: string, username: string, title: string, members: number, joined = false): PublicChat => ({
@@ -72,7 +73,7 @@ const fakeTelegram = (calls: Calls, overrides: Partial<DiscoveryTelegram> = {}):
     recommendations: async (id) => (id === FEED.telegramId ? [UI_DAILY] : []),
     fullChannel: async (id) => (id === FEED.telegramId ? { about: "Новости для дизайнеров", linked: FEED_CHAT } : {}),
     postSearchQuota: async () => ({ free: true, totalDaily: 10, remains: 9, stars: 0 }),
-    searchPosts: async () => [],
+    searchPosts: async () => ({ posts: [] }),
   }
   const merged = { ...base, ...overrides }
   return Object.fromEntries(
@@ -188,6 +189,11 @@ describe("tg <profile> discover chats", () => {
     expect(names).toEqual(expect.arrayContaining(["ux_designers_es", "designer_feed", "design_jobs_vlc", "ui_daily"]))
     expect(names).not.toContain("valencia_expats")
     expect(names).not.toContain("some_person_x")
+    expect(names).not.toContain("flat_agent_synth")
+    const named = found.items.find((item: { username: string }) => item.username === "freelance_es")
+    expect(named).toMatchObject({ title: null, sources: ["mentioned_on_preview"], maybe_person: true })
+    expect(named.why.join("; ")).toMatch(/linked from @designer_feed.*often a person or a bot/)
+    expect(found.items.at(-1).maybe_person).toBe(true)
     const feed = found.items.find((item: { username: string }) => item.username === "designer_feed")
     expect(feed).toMatchObject({
       kind: "channel",
@@ -414,11 +420,15 @@ describe("tg <profile> discover messages", () => {
       postSearchQuota: async () => ({ free: false, totalDaily: 10, remains: 0, stars: 10 }),
       searchPosts: async (_query, { stars }) => {
         paidWith = stars
-        return [{ chat: FEED, postId: 7, postedAt: "2026-12-12T10:00:00.000Z", text: "need a designer for a logo" }]
+        return {
+          posts: [{ chat: FEED, postId: 7, postedAt: "2026-12-12T10:00:00.000Z", text: "need a designer for a logo" }],
+          next: { rate: 1, telegramId: FEED.telegramId, postId: 7 },
+        }
       },
     })
     const found = await answer(["default", "discover", "messages", "designer", "--online", "--allow-stars", "10"], paid)
     expect(paidWith).toBe(10)
+    expect(calls.searchPosts).toBe(1)
     expect(found.items[0].link).toBe("https://t.me/designer_feed/7")
   })
 
@@ -429,13 +439,62 @@ describe("tg <profile> discover messages", () => {
     const free = fakeTelegram(calls, {
       searchPosts: async (_query, { stars }) => {
         paidWith = stars
-        return [{ chat: UI_DAILY, postId: 3, postedAt: "2026-12-12T10:00:00.000Z", text: "designer wanted", views: 40 }]
+        return {
+          posts: [
+            { chat: UI_DAILY, postId: 3, postedAt: "2026-12-12T10:00:00.000Z", text: "designer wanted", views: 40 },
+          ],
+        }
       },
     })
     const found = await answer(["default", "discover", "messages", "designer", "--online"], free)
     expect(paidWith).toBeUndefined()
     expect(found.items.map((item: { link: string }) => item.link)).toContain("https://t.me/ui_daily/3")
-    expect(found.stderr).toMatch(/9 of 10 free searches/)
+    expect(found.stderr).toMatch(/9 of 10 free searches left today \(as counted before this search\)/)
+  })
+
+  it("collapses reposted ads, reads more pages while they bring new texts, and reports the quota after", async () => {
+    const { calls, answer, sync } = setUp()
+    await sync()
+    const spam = [
+      channel("-1001005550031", "ads_one", "Ads one", 10),
+      channel("-1001005550032", "ads_two", "Ads two", 10),
+      channel("-1001005550033", "ads_three", "Ads three", 10),
+    ]
+    const ad = "Designer  wanted!\nBest offer, write now"
+    const at = (minute: number) => new Date(Date.UTC(2026, 11, 13, 10, minute)).toISOString()
+    const afters: (number | undefined)[] = []
+    const paging = fakeTelegram(calls, {
+      searchPosts: async (_query, { after }) => {
+        afters.push(after?.postId)
+        if (!after)
+          return {
+            posts: Array.from({ length: 9 }, (_, index) => ({
+              chat: spam[index % 3] as PublicChat,
+              postId: 100 - index,
+              postedAt: at(59 - index),
+              text: index % 2 === 0 ? ad : ad.toUpperCase(),
+            })),
+            next: { rate: 5, telegramId: "-1001005550033", postId: 92 },
+            quotaAfter: { free: true, totalDaily: 10, remains: 8, stars: 0 },
+          }
+        if (after.postId === 92)
+          return {
+            posts: [{ chat: UI_DAILY, postId: 50, postedAt: at(1), text: "a designer for a small logo" }],
+            next: { rate: 4, telegramId: UI_DAILY.telegramId, postId: 50 },
+          }
+        return {
+          posts: [{ chat: spam[0] as PublicChat, postId: 10, postedAt: at(0), text: ad }],
+          next: { rate: 3, telegramId: "-1001005550031", postId: 10 },
+        }
+      },
+    })
+    const found = await answer(["default", "discover", "messages", "designer", "--online"], paging)
+    expect(afters).toEqual([undefined, 92, 50])
+    expect(found.items).toHaveLength(2)
+    const [first, second] = found.items
+    expect(first).toMatchObject({ copies: 10, copy_chats: 3 })
+    expect(second).toMatchObject({ link: "https://t.me/ui_daily/50", copies: 1, copy_chats: 1 })
+    expect(found.stderr).toMatch(/8 of 10 free searches left today, 11 posts found, 2 different texts in 3 pages/)
   })
 
   it("without Premium, the post search is skipped and the kept posts still answer", async () => {

@@ -35,8 +35,9 @@ meaning, and it does not translate: add the other languages and spellings with `
 
 1. **Your own chats** (`own_chats`). Links, `@names` and forwarded channels in the messages and chat
    descriptions already in the local store. No request is made. A name counts when it appears in two
-   of your chats, or next to the topic. Only counts are kept, never message text. Invite links
-   (`t.me/+…`) from your chats are left out: they may lead to private chats.
+   of your chats, or next to the topic: in the same line and at most 100 characters from the name.
+   Only counts are kept, never message text. Invite links (`t.me/+…`) from your chats are left out:
+   they may lead to private chats.
 2. **Telegram's search** (`contacts_search`). Telegram's search by title and username, for the topic
    and for each `--also` word. It finds public chats you are not in, about 20 a word.
 3. **Previews** (`web_preview`). The `t.me/s/<name>` page of the best candidates, read without a login:
@@ -48,6 +49,21 @@ meaning, and it does not translate: add the other languages and spellings with `
 
 Groups do not show their posts on a preview page, so a group is ranked by its title, description and
 the other sources. A person's name is dropped.
+
+A preview page also names other chats: links and `@names` in its posts (`mentioned_on_preview`) and
+the channels its posts were forwarded from (`forwarded_on_preview`). The result's `why` names the page.
+
+## Names that may be people
+
+Most bare `@names` are people or bots, not chats. In one run on a real account, 122 `@names` seen on
+preview pages were looked up one by one: 31 were channels or groups, 84 were people or bots, and 7
+were unknown to Telegram. The lookups, about 3 to 4 seconds apart, brought no wait from Telegram. That
+was one run, not a limit.
+
+So a name that only a bare `@name` stands for (in your chats or on a preview page), with no title and
+no kind known, is listed after every known chat, with `maybe_person: true` and a line in `why` that
+says so. It gets a preview or a lookup only when nothing better is left. A name that has the topic's
+word in it is ranked as usual. A `t.me/<name>` link or a forward from your chats counts as a chat.
 
 ## Reading the results
 
@@ -71,12 +87,23 @@ next to, or linked from, a chat that matched; and a little for size.
 `discover messages` searches the posts kept from previews, at most 50 per channel and none older than
 90 days, and returns each post's `t.me/<name>/<id>` link.
 
+A text posted many times is one result. Posts count as copies when their first 200 characters match,
+ignoring case and spacing. The result is the best copy, and `copies` and `copy_chats` say how many
+copies there were and in how many chats. In `discover chats`, a channel's matching posts are also
+counted once per text, so a channel that repeats one ad does not rank as a channel about the topic.
+
 `--online` also asks Telegram's search over all public channels' posts, on page 1 only. It needs
 Telegram Premium; without it, `tg` says so and answers from the kept posts. Telegram gives a few
-free searches a day. `tg` checks how many are left before every search and prints it. A search past
-the free ones costs Telegram Stars: `tg` then only reports the price, and runs it only with
-`--allow-stars <max>` when the price is at most that, and then prints what it cost. An agent over
-MCP can never spend Stars.
+free searches a day. `tg` checks how many are left before every search. After the search it prints
+the count Telegram sends back with the results; when Telegram sends none, the line says the count is
+from before the search. A search past the free ones costs Telegram Stars: `tg` then only reports the
+price, and runs it only with `--allow-stars <max>` when the price is at most that, and then prints
+what it cost. An agent over MCP can never spend Stars.
+
+Telegram's documentation says that the next pages of a search never use a free search
+([search](https://core.telegram.org/api/search)). So a free search reads up to 3 pages of 50 posts,
+and stops early when a page brings no new text. A paid search reads one page only: the documentation
+does not say whether a next page must carry the price again.
 
 If t.me answers a preview with an error, that one chat is skipped. If t.me asks to slow down or
 redirects elsewhere, the previews stop for this run, and Telegram's own steps go on.

@@ -4,7 +4,18 @@ import { type CacheDatabase, openCache, type SqlValue, storePath } from "@wireca
 import type { ChatKind } from "./port.js"
 
 /** Where an observation came from; each one keeps the query that found it. */
-export type Source = "own_chats" | "contacts_search" | "web_preview" | "recommendation" | "linked_chat" | "search_posts"
+export type Source =
+  | "own_chats"
+  | "contacts_search"
+  | "web_preview"
+  | "recommendation"
+  | "linked_chat"
+  | "search_posts"
+  | "mentioned_on_preview"
+  | "forwarded_on_preview"
+
+/** How the owner's chats named a chat: a t.me link, a bare `@name`, or a forward from it. */
+export type NamedVia = "link" | "mention" | "forward"
 
 export type EdgeKind = "recommendation" | "linked_chat" | "forward" | "link"
 
@@ -44,6 +55,7 @@ export interface Observation {
   chats?: number
   lastMentionedAt?: string
   topicHits?: number
+  via?: NamedVia
 }
 
 export interface StoredPost {
@@ -90,6 +102,7 @@ const SCHEMA = `
     chats INTEGER,
     last_mentioned_at TEXT,
     topic_hits INTEGER,
+    via TEXT,
     PRIMARY KEY (chat_id, account, source, query)
   );
   CREATE TABLE IF NOT EXISTS edges (
@@ -185,6 +198,10 @@ export class DiscoveryDb {
     const database = await openCache(path)
     try {
       database.exec(SCHEMA)
+      // A discovery.db made by 0.149 has no `via`; CREATE TABLE IF NOT EXISTS leaves its table as it was.
+      const columns = database.prepare("PRAGMA table_info(observations)").all()
+      if (!columns.some((column) => column.name === "via"))
+        database.exec("ALTER TABLE observations ADD COLUMN via TEXT")
       // A chat never previewed again would keep its posts for ever; a post without a date ages by when it was read.
       const oldest = new Date(now().getTime() - POSTS_KEPT_DAYS * 86_400_000).toISOString()
       database.prepare("DELETE FROM posts WHERE coalesce(posted_at, fetched_at) < ?").run(oldest)
@@ -320,8 +337,12 @@ export class DiscoveryDb {
     set("members", facts.members, found.members)
     if (language) set("language", language, found.language)
     if (status) set("status", status, found.status)
-    // Telegram itself naming the chat outweighs a preview page that showed nothing.
-    else if (facts.telegramId !== undefined && (found.status === "missing" || found.status === "person"))
+    // Telegram itself naming the chat outweighs a preview page that showed nothing. A fact by id that says the
+    // account is not in it ends an old `joined`; a username's absence from the store says nothing.
+    else if (
+      facts.telegramId !== undefined &&
+      (found.status === "missing" || found.status === "person" || (found.status === "joined" && facts.joined === false))
+    )
       set("status", "candidate", found.status)
     const row = this.database
       .prepare(`UPDATE chats SET ${changes.map(([column]) => `${column} = ?`).join(", ")} WHERE id = ? RETURNING *`)
@@ -341,14 +362,15 @@ export class DiscoveryDb {
     this.database
       .prepare(
         `INSERT INTO observations (chat_id, account, source, query, seen_at, mentions, chats, last_mentioned_at,
-           topic_hits)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+           topic_hits, via)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (chat_id, account, source, query) DO UPDATE SET
            seen_at = excluded.seen_at,
            mentions = coalesce(excluded.mentions, mentions),
            chats = coalesce(excluded.chats, chats),
            last_mentioned_at = coalesce(excluded.last_mentioned_at, last_mentioned_at),
-           topic_hits = coalesce(excluded.topic_hits, topic_hits)`,
+           topic_hits = coalesce(excluded.topic_hits, topic_hits),
+           via = coalesce(excluded.via, via)`,
       )
       .run(
         chatId,
@@ -360,6 +382,7 @@ export class DiscoveryDb {
         observation.chats ?? null,
         observation.lastMentionedAt ?? null,
         observation.topicHits ?? null,
+        observation.via ?? null,
       )
   }
 

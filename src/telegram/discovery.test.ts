@@ -131,7 +131,7 @@ describe("telegramDiscovery", () => {
     })
     const discovery = telegramDiscovery(feature)
     const free = await discovery.searchPosts("designer", { limit: 20 })
-    expect(free).toEqual([
+    expect(free.posts).toEqual([
       expect.objectContaining({
         postId: 7,
         text: "need a designer",
@@ -139,8 +139,46 @@ describe("telegramDiscovery", () => {
         postedAt: new Date(1_790_000_000_000).toISOString(),
       }),
     ])
+    expect(free.next).toBeUndefined()
+    expect(free.quotaAfter).toBeUndefined()
     expect(asked[0]?.allowPaidStars).toBeUndefined()
     await discovery.searchPosts("designer", { limit: 20, stars: 15 })
     expect(String(asked[1]?.allowPaidStars)).toBe("15")
+  })
+
+  it("hands back the quota after the search and a cursor for the next page", async () => {
+    const { feature, asked } = featureWith({
+      "channels.searchPosts": (request) => ({
+        _: "messages.messagesSlice",
+        count: 40,
+        nextRate: request.offsetId === 0 ? 1_790_000_500 : undefined,
+        searchFlood: { _: "searchPostsFlood", totalDaily: 10, remains: 6, starsAmount: Long.fromNumber(15) },
+        messages: [
+          {
+            _: "message",
+            id: request.offsetId === 0 ? 41 : 40,
+            peerId: { _: "peerChannel", channelId: 32 },
+            date: 1_790_000_000,
+            message: "logo designer wanted",
+          },
+        ],
+        chats: [rawChannel(32, { broadcast: true, username: "page_one" })],
+        users: [],
+      }),
+    })
+    const discovery = telegramDiscovery(feature)
+    const first = await discovery.searchPosts("logo", { limit: 1 })
+    expect(first.quotaAfter).toMatchObject({ remains: 6, totalDaily: 10, free: true })
+    expect(first.next).toEqual({ rate: 1_790_000_500, telegramId: "-1000000000032", postId: 41 })
+    const second = await discovery.searchPosts("logo", { limit: 1, ...(first.next ? { after: first.next } : {}) })
+    expect(asked[1]).toMatchObject({
+      offsetRate: 1_790_000_500,
+      offsetId: 41,
+      offsetPeer: { _: "inputPeerChannel", channelId: 32 },
+    })
+    expect(second.next).toMatchObject({ rate: 1_790_000_000, postId: 40 })
+    expect(
+      await discovery.searchPosts("logo", { limit: 1, after: { rate: 1, telegramId: "-1009", postId: 1 } }),
+    ).toEqual({ posts: [] })
   })
 })

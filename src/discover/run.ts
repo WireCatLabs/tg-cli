@@ -4,8 +4,8 @@ import { type CallBudget, DiscoveryStopped } from "./budget.js"
 import type { ChatFacts, DiscoveryDb, StoredChat } from "./db.js"
 import type { ChatReference } from "./links.js"
 import { type Membership, membershipOf, scanOwnChats } from "./own-chats.js"
-import type { DiscoveryTelegram, PublicChat } from "./port.js"
-import { type RankedPost, rankChats, rankPosts, topicKey } from "./rank.js"
+import type { DiscoveryTelegram, PostCursor, PostPage, PostSearchQuota, PublicChat } from "./port.js"
+import { type RankedPost, rankChats, rankPosts, textKey, topicKey } from "./rank.js"
 import type { WebCard } from "./web.js"
 
 export interface Stopped {
@@ -111,6 +111,7 @@ const scanOwn = (options: DiscoverChatsOptions, membership: Membership, report: 
       chats: found.chats,
       lastMentionedAt: found.lastMentionedAt,
       topicHits: found.topicHits,
+      via: found.via,
     })
     report.ownChats.candidates++
   }
@@ -121,6 +122,7 @@ const preview = async (options: DiscoverChatsOptions, membership: Membership, re
   const { db, account, terms, web, previews, previewMaxAgeDays, now } = options
   if (!web || previews <= 0) return
   const fresh = now().getTime() - previewMaxAgeDays * 86_400_000
+  // rankChats puts names that may be people last, so a preview reaches them only when nothing else is left.
   const due = rankChats(db, account, terms)
     .map((ranked) => ranked.chat)
     .filter((chat) => chat.username && (!chat.cardFetchedAt || Date.parse(chat.cardFetchedAt) < fresh))
@@ -161,11 +163,13 @@ const preview = async (options: DiscoverChatsOptions, membership: Membership, re
     for (const reference of card.links) {
       if ("username" in reference && reference.username === card.username) continue
       const linked = db.saveChat(referenceFacts(reference, membership))
+      db.observe(linked.id, account, { source: "mentioned_on_preview", query: card.username })
       db.connect(saved.id, linked.id, "link", account)
     }
     for (const username of card.forwards) {
       if (username === card.username) continue
       const source = db.saveChat({ username, joined: membership.usernames.has(username) })
+      db.observe(source.id, account, { source: "forwarded_on_preview", query: card.username })
       db.connect(source.id, saved.id, "forward", account)
     }
   }
@@ -274,14 +278,36 @@ export interface PostSearch {
 export interface PostSearchReport {
   telegramCalls: number
   quota?: { free: boolean; remains: number; totalDaily: number; stars: number; waitTill?: string }
+  /** Whether `quota` is Telegram's count after the search; else it is the one read before it. */
+  quotaAfterSearch: boolean
   searched: boolean
   found: number
+  /** Different texts among the posts found; a repost counts once. */
+  distinct: number
+  pages: number
+  /** Why a later page was not read, when one failed. */
+  pagesStopped?: string
   /** Stars this search was allowed to cost; 0 for a free one. */
   starsPaid: number
   /** Why the live search did not run, when it did not. */
   skipped?: string
   stopped?: Stopped
 }
+
+/**
+ * Pages of one free post search. Telegram's docs say later pages never use a free search or Stars; reposted ads can
+ * fill a whole page, so more pages are read while they bring new texts. A paid search reads one page: the docs do
+ * not say whether a later page must carry the price again.
+ */
+const POST_PAGES_MAX = 3
+
+const quotaReport = (quota: PostSearchQuota): NonNullable<PostSearchReport["quota"]> => ({
+  free: quota.free,
+  remains: quota.remains,
+  totalDaily: quota.totalDaily,
+  stars: quota.stars,
+  ...(quota.waitTill ? { waitTill: quota.waitTill } : {}),
+})
 
 /**
  * `discover messages --online`: Telegram's search over public channels' posts. The quota is asked first, every
@@ -294,7 +320,15 @@ export const searchPostsLive = async (
   search: PostSearch,
   membership: Membership,
 ): Promise<PostSearchReport> => {
-  const report: PostSearchReport = { telegramCalls: 0, searched: false, found: 0, starsPaid: 0 }
+  const report: PostSearchReport = {
+    telegramCalls: 0,
+    quotaAfterSearch: false,
+    searched: false,
+    found: 0,
+    distinct: 0,
+    pages: 0,
+    starsPaid: 0,
+  }
   const asWell: RunReport = { ownChats: { scanned: false, candidates: 0 }, telegramCalls: 0, previews: 0 }
   await online(asWell, async () => {
     let quota: Awaited<ReturnType<DiscoveryTelegram["postSearchQuota"]>>
@@ -306,13 +340,7 @@ export const searchPostsLive = async (
       report.skipped = `Telegram's post search is not open to this account: ${error.message}`
       return
     }
-    report.quota = {
-      free: quota.free,
-      remains: quota.remains,
-      totalDaily: quota.totalDaily,
-      stars: quota.stars,
-      ...(quota.waitTill ? { waitTill: quota.waitTill } : {}),
-    }
+    report.quota = quotaReport(quota)
     if (!quota.free) {
       if (search.allowStars === undefined) {
         report.skipped =
@@ -325,27 +353,53 @@ export const searchPostsLive = async (
         return
       }
     }
-    let found: Awaited<ReturnType<DiscoveryTelegram["searchPosts"]>>
-    try {
-      found = await budget.call(() =>
-        telegram.searchPosts(search.query, { limit: search.limit, ...(quota.free ? {} : { stars: quota.stars }) }),
-      )
-    } catch (error) {
-      if (!isCliError(error) || error.code !== "permission_error") throw error
-      report.skipped = `Telegram's post search is not open to this account: ${error.message}`
-      return
-    }
-    report.searched = true
-    if (!quota.free) report.starsPaid = quota.stars
-    for (const post of found) {
-      const chat = db.saveChat(factsOf(post.chat, membership))
-      db.observe(chat.id, account, { source: "search_posts", query: search.query })
-      db.savePosts(
-        chat.id,
-        [{ postId: post.postId, postedAt: post.postedAt, text: post.text, views: post.views ?? null }],
-        "search_posts",
-      )
-      report.found++
+    const texts = new Set<string>()
+    let after: PostCursor | undefined
+    for (let page = 0; page < (quota.free ? POST_PAGES_MAX : 1); page++) {
+      const cursor = after
+      let found: PostPage
+      try {
+        found = await budget.call(() =>
+          telegram.searchPosts(search.query, {
+            limit: search.limit,
+            ...(quota.free ? {} : { stars: quota.stars }),
+            ...(cursor ? { after: cursor } : {}),
+          }),
+        )
+      } catch (error) {
+        if (!isCliError(error)) throw error
+        if (page > 0) {
+          report.pagesStopped = error.message
+          return
+        }
+        if (error.code !== "permission_error") throw error
+        report.skipped = `Telegram's post search is not open to this account: ${error.message}`
+        return
+      }
+      report.pages++
+      if (page === 0) {
+        report.searched = true
+        if (!quota.free) report.starsPaid = quota.stars
+      }
+      if (found.quotaAfter) {
+        report.quota = quotaReport(found.quotaAfter)
+        report.quotaAfterSearch = true
+      }
+      const before = texts.size
+      for (const post of found.posts) {
+        const chat = db.saveChat(factsOf(post.chat, membership))
+        db.observe(chat.id, account, { source: "search_posts", query: search.query })
+        db.savePosts(
+          chat.id,
+          [{ postId: post.postId, postedAt: post.postedAt, text: post.text, views: post.views ?? null }],
+          "search_posts",
+        )
+        texts.add(textKey(post.text))
+        report.found++
+      }
+      report.distinct = texts.size
+      if (!found.next || texts.size === before || texts.size >= search.limit) return
+      after = found.next
     }
   })
   if (asWell.stopped) report.stopped = asWell.stopped
