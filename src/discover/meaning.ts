@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import { isCliError } from "@wirecat/cli-base"
 import type { DiscoveryDb } from "./db.js"
 
 /**
@@ -32,7 +33,7 @@ export type OpenPostEmbedder = () => Promise<PostEmbedder>
 /** How near each kept post of a candidate chat is to the topic, by row id; or why nothing could be said. */
 export type Nearness =
   | { model: string; cosine: Map<number, number>; embedded: number }
-  | { model: string; unavailable: string }
+  | { model: string; unavailable: string; notInstalled: boolean }
 
 /** Small enough that a batch of the longest posts stays far below the embedder's 1 MB a call. */
 const BATCH = 32
@@ -47,8 +48,8 @@ const dot = (a: Float32Array, b: Float32Array): number => {
 
 /**
  * Each kept post's cosine to the nearest of the terms. A post is embedded once, the first search that sees it; the
- * vector is kept in discovery.db by its text's hash, so copies share one and an edited post gets a new one. Only
- * opening the model may fail quietly into words: an error while embedding stops the command, as any other would.
+ * vector is kept in discovery.db by its text's hash, so copies share one and an edited post gets a new one. A model
+ * that cannot be opened or fails while embedding leaves the words alone, with the reason for the caller to show.
  */
 export const nearness = async (
   db: DiscoveryDb,
@@ -67,7 +68,12 @@ export const nearness = async (
   try {
     embedder = await open()
   } catch (error) {
-    return { model: MEANING_MODEL, unavailable: error instanceof Error ? error.message : String(error) }
+    if (isCliError(error) && error.code === "cancelled") throw error
+    return {
+      model: MEANING_MODEL,
+      unavailable: messageOf(error),
+      notInstalled: isCliError(error) && error.code === "configuration_error",
+    }
   }
   try {
     const kept = db.vectors(embedder.key)
@@ -100,7 +106,14 @@ export const nearness = async (
         )
     }
     return { model: MEANING_MODEL, cosine, embedded: missing.length }
+  } catch (error) {
+    // The words already ranked every post: a model that breaks midway costs the meaning half, not the answer.
+    if (isCliError(error) && error.code === "cancelled") throw error
+    return { model: MEANING_MODEL, unavailable: `embedding failed: ${messageOf(error)}`, notInstalled: false }
   } finally {
-    await embedder.close()
+    // A close that fails must not hide the answer, or the error that came first.
+    await embedder.close().catch(() => {})
   }
 }
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))

@@ -1,6 +1,7 @@
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { CliError } from "@wirecat/cli-base"
 import { describe, expect, it } from "vitest"
 import { DiscoveryDb } from "./db.js"
 import { MEANING_FLOOR, nearness, type PostEmbedder } from "./meaning.js"
@@ -151,7 +152,7 @@ describe("ranking kept posts by meaning", () => {
       const now = new Date()
       const found = await discoverPosts(db, ["mcp telegram"], now, {
         open: async () => {
-          throw new Error("The explicit local embedding model is not installed")
+          throw new CliError("configuration_error", "The explicit local embedding model is not installed")
         },
         note: quiet,
       })
@@ -159,7 +160,37 @@ describe("ranking kept posts by meaning", () => {
       expect(found.meaning).toEqual({
         model: "e5-small",
         unavailable: "The explicit local embedding model is not installed",
+        notInstalled: true,
       })
+
+      let closed = 0
+      const broken = await discoverPosts(db, ["mcp telegram"], now, {
+        open: async () => ({
+          key: "fake:1",
+          embed: async () => {
+            throw new Error("runtime crashed")
+          },
+          close: async () => {
+            closed++
+            throw new Error("close failed too")
+          },
+        }),
+        note: quiet,
+      })
+      expect(broken.ranked).toEqual(rankPosts(db, ["mcp telegram"], now))
+      expect(broken.meaning).toEqual({
+        model: "e5-small",
+        unavailable: "embedding failed: runtime crashed",
+        notInstalled: false,
+      })
+      expect(closed).toBe(1)
+      const stopped = discoverPosts(db, ["mcp telegram"], now, {
+        open: async () => {
+          throw new CliError("cancelled", "stopped by --timeout")
+        },
+        note: quiet,
+      })
+      await expect(stopped).rejects.toThrow("stopped by --timeout")
     } finally {
       db.close()
     }

@@ -130,8 +130,10 @@ such a tool into the first ten results, against 8 by words alone, and no search 
 
 Each post is embedded once, the first time a search sees it, and the vector is kept in discovery.db.
 The first search after many new posts takes a while (about 25 seconds for 2,000 posts on a laptop)
-and says so on stderr. When the model is not downloaded or cannot be opened, the posts are ranked by
-words alone: `tg` says so on stderr, and `--json` adds a `missing` entry for `similarity`.
+and says so on stderr. When the model is not downloaded, cannot be opened or fails while embedding,
+the posts are ranked by words alone: `tg` says so and why on stderr, and `--json` adds a `missing`
+entry for `similarity`. A post found by its words keeps its `similarity`, and `why` says it is near
+in meaning only when the cosine is at least 0.8.
 
 `discover chats` ranks by words only.
 

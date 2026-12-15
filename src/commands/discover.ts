@@ -350,8 +350,10 @@ const messagesSubcommand = (discover: Command) =>
         const { search, ranked, meaning } = answer
         const wordsOnly =
           meaning && "unavailable" in meaning
-            ? `ranked by words only: ${meaning.model} could not be opened (${meaning.unavailable}); ` +
-              `\`${commandFor(context, `models download ${meaning.model}`)}\` adds ranking by meaning`
+            ? `ranked by words only: ${meaning.model} could not rank by meaning (${meaning.unavailable})` +
+              (meaning.notInstalled
+                ? `; \`${commandFor(context, `models download ${meaning.model}`)}\` adds ranking by meaning`
+                : "")
             : undefined
         if (wordsOnly) context.renderer.warn(wordsOnly)
         const items = ranked.slice(offset, offset + limit).map((one, index) => ({

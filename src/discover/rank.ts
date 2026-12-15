@@ -379,7 +379,9 @@ export const fusePosts = (
   const near = (value: number) => `near in meaning to the topic: ${value.toFixed(2)}`
   const listed: RankedPost[] = words.map((one) => {
     const group = groups.get(textKey(one.post.text))
-    return group ? { ...one, why: [...one.why, near(group.cosine)], similarity: round(group.cosine) } : one
+    if (!group) return one
+    const why = group.cosine >= floor ? [...one.why, near(group.cosine)] : one.why
+    return { ...one, why, similarity: round(group.cosine) }
   })
   for (const [key, group] of groups) {
     if (wordRank.has(key) || group.cosine < floor || (meaningRank.get(key) ?? Infinity) > nearest) continue

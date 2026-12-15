@@ -519,8 +519,10 @@ export class DiscoveryDb {
       .all()
       .map((row) => String(row.text_hash))
       .filter((hash) => !keep.has(hash))
-    const remove = this.database.prepare("DELETE FROM post_vectors WHERE text_hash = ?")
-    for (const hash of gone) remove.run(hash)
+    if (gone.length === 0) return 0
+    this.database
+      .prepare("DELETE FROM post_vectors WHERE text_hash IN (SELECT value FROM json_each(?))")
+      .run(JSON.stringify(gone))
     return gone.length
   }
 
