@@ -27,7 +27,8 @@ Words this page uses:
 | Join a candidate | the `join` command in the result, such as `tg personal chats join https://t.me/name` |
 
 Write the topic the way people write it in a group's title or a post. Search is by letters, not by
-meaning, and it does not translate: add the other languages and spellings with `--also`.
+meaning, and it does not translate: add the other languages and spellings with `--also`. Posts are
+matched by the beginnings of the words, in any order ([Posts](#posts)).
 
 ## Where candidates come from
 
@@ -94,6 +95,18 @@ next to, or linked from, a chat that matched; and a little for size.
 
 `discover messages` searches the posts kept from previews, at most 50 per channel and none older than
 90 days, and returns each post's `t.me/<name>/<id>` link.
+
+A kept post matches when it has most of the topic's words: both of two words, more than half of three
+or more. Words of one or two letters, such as "по" or "a", are left out. Of a longer word only the
+first letters are looked for, anywhere in the post's words, so other forms of it count: "чатам" finds
+"чаты", "дизайнера" finds "дизайнер". Each
+`--also` phrase is matched on its own. The result's `matched` lists the words the post has, and `why`
+says how many of the phrase's words that is.
+
+A post that Telegram's post search returned for the topic is always listed, even when it has none of
+the words: Telegram already matched it. Telegram's match adds half of what a post with all the words
+scores, and `why` says Telegram returned it. These posts are kept apart from the 50 per channel and
+for 90 days from the search, however old the post is, so `--page 2` and later runs list them too.
 
 A text posted many times is one result. Posts count as copies when their first 200 characters match,
 ignoring case and spacing. The result is the best copy, and `copies` and `copy_chats` say how many

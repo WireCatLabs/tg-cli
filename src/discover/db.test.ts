@@ -21,7 +21,17 @@ describe("discovery.db", () => {
         [{ postId: 1, postedAt: new Date().toISOString(), text: "digest of the week", views: 3 }],
         "web_preview",
       )
+      db.savePosts(
+        byName.id,
+        [{ postId: 2, postedAt: "2022-01-01T00:00:00.000Z", text: "week roundup", views: 1 }],
+        "search_posts",
+        "digest",
+      )
       const one = db.saveChat({ telegramId: "-1007770001", username: "synthetic_digest", members: 40 })
+      expect(rankPosts(db, ["digest"], new Date()).map((ranked) => [ranked.chat.id, ranked.post.postId])).toEqual([
+        [byId.id, 1],
+        [byId.id, 2],
+      ])
       expect(one).toMatchObject({ id: byId.id, username: "synthetic_digest", title: "Synthetic digest", members: 40 })
       expect(db.chat(byName.id)).toBeUndefined()
       const [ranked] = rankChats(db, "1", ["digest"])
@@ -54,6 +64,60 @@ describe("discovery.db", () => {
         .map((row) => Number(row.post_id))
       expect(ids).toHaveLength(POSTS_PER_CHAT)
       expect(ids[0]).toBe(6)
+    } finally {
+      db.close()
+    }
+  })
+
+  it("keeps a post Telegram's search returned past the per-chat limit and its date, and lists it by that search", async () => {
+    const db = await open()
+    try {
+      const chat = db.saveChat({ username: "full_feed_q", kind: "channel" })
+      const at = new Date().toISOString()
+      const fresh = Array.from({ length: POSTS_PER_CHAT }, (_, index) => ({
+        postId: 1000 + index,
+        postedAt: at,
+        text: `news ${index}`,
+        views: null,
+      }))
+      db.savePosts(chat.id, fresh, "web_preview")
+      // Old, and with none of the query's words: Telegram matched it, so it is listed all the same.
+      const old = { postId: 5, postedAt: "2021-03-01T00:00:00.000Z", text: "сделаю макет коробки", views: 9 }
+      db.savePosts(chat.id, [old], "search_posts", "нужен дизайн упаковки")
+      db.savePosts(chat.id, [{ postId: 2000, postedAt: at, text: "news again", views: null }], "web_preview")
+      const ranked = rankPosts(db, ["нужен дизайн упаковки"], new Date())
+      expect(ranked.map((one) => one.post.postId)).toEqual([5])
+      expect(ranked[0]?.why).toEqual([`Telegram's post search returned it for "нужен дизайн упаковки"`])
+      expect(ranked[0]?.matched).toEqual([])
+      expect(rankPosts(db, ["other topic"], new Date())).toEqual([])
+    } finally {
+      db.close()
+    }
+  })
+
+  it("finds kept posts by the stems of most of the topic's words, in any order, and says which matched", async () => {
+    const db = await open()
+    try {
+      const chat = db.saveChat({ username: "talk_q", kind: "channel" })
+      const at = new Date().toISOString()
+      db.savePosts(
+        chat.id,
+        [
+          { postId: 1, postedAt: at, text: "Есть ли поиск сразу по всем моим чатам в Телеграме?", views: null },
+          { postId: 2, postedAt: at, text: "Телеграм выкатил новые чаты", views: null },
+          { postId: 3, postedAt: at, text: "Нужна дизайнер упаковки для чая", views: null },
+          { postId: 4, postedAt: at, text: "дизайн сайта", views: null },
+        ],
+        "web_preview",
+      )
+      const all = rankPosts(db, ["поиск по всем чатам телеграм"], new Date())
+      expect(all.map((one) => one.post.postId)).toEqual([1])
+      expect(all[0]?.why).toEqual([
+        `has "поиск", "всем", "чатам", "телеграм": 4 of 4 words of "поиск по всем чатам телеграм"`,
+      ])
+      const packaging = rankPosts(db, ["нужен дизайн упаковки"], new Date())
+      expect(packaging.map((one) => one.post.postId)).toEqual([3])
+      expect(packaging[0]?.matched).toEqual(["нужен", "дизайн", "упаковки"])
     } finally {
       db.close()
     }

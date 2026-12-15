@@ -347,6 +347,7 @@ const messagesSubcommand = (discover: Command) =>
           text: one.post.text,
           views: one.post.views,
           matched: one.matched,
+          why: one.why,
           score: one.score,
           copies: one.copies,
           copy_chats: one.copyChats,

@@ -5,7 +5,7 @@ import type { ChatFacts, DiscoveryDb, StoredChat } from "./db.js"
 import type { ChatReference } from "./links.js"
 import { type Membership, membershipOf, scanOwnChats } from "./own-chats.js"
 import type { DiscoveryTelegram, PostCursor, PostPage, PostSearchQuota, PublicChat } from "./port.js"
-import { type RankedPost, rankChats, rankPosts, textKey, topicKey } from "./rank.js"
+import { type RankedPost, rankChats, rankPosts, termsOf, textKey, topicKey } from "./rank.js"
 import type { WebCard } from "./web.js"
 
 export interface Stopped {
@@ -331,6 +331,8 @@ export const searchPostsLive = async (
     starsPaid: 0,
   }
   const asWell: RunReport = { ownChats: { scanned: false, candidates: 0 }, telegramCalls: 0, previews: 0 }
+  // Kept as a term of the ranking is written, so the posts Telegram returned are found again by it on every page.
+  const [query = search.query] = termsOf(search.query)
   await online(asWell, async () => {
     let quota: Awaited<ReturnType<DiscoveryTelegram["postSearchQuota"]>>
     try {
@@ -389,11 +391,12 @@ export const searchPostsLive = async (
       const before = texts.size
       for (const post of found.posts) {
         const chat = db.saveChat(factsOf(post.chat, membership))
-        db.observe(chat.id, account, { source: "search_posts", query: search.query })
+        db.observe(chat.id, account, { source: "search_posts", query })
         db.savePosts(
           chat.id,
           [{ postId: post.postId, postedAt: post.postedAt, text: post.text, views: post.views ?? null }],
           "search_posts",
+          query,
         )
         texts.add(textKey(post.text))
         report.found++
