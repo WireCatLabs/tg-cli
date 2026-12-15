@@ -4,6 +4,7 @@ import { dirname, join } from "node:path"
 import { CliError, captureStreams, memoryKeyring } from "@wirecat/cli-base"
 import { type CacheDatabase, openCache } from "@wirecat/cli-core"
 import { describe, expect, it } from "vitest"
+import type { OpenPostEmbedder } from "./discover/meaning.js"
 import type { DiscoveryTelegram, PublicChat } from "./discover/port.js"
 import { run } from "./program.js"
 import { chat, message, scripted } from "./testing/scripted.js"
@@ -108,7 +109,12 @@ const PAGES: Record<string, string> = {
   ux_designers_es: pageCard({ title: "Дизайнеры Испании", extra: "1 204 members, 50 online" }),
 }
 
-const setUp = () => {
+/** No test loads a real model: by default the meaning model is missing, as on a computer that never downloaded it. */
+const noModel: OpenPostEmbedder = async () => {
+  throw new CliError("configuration_error", "The explicit local embedding model is not installed")
+}
+
+const setUp = (postEmbedder: OpenPostEmbedder = noModel) => {
   const root = mkdtempSync(join(tmpdir(), "tg-discover-"))
   const env = {
     ...process.env,
@@ -139,6 +145,7 @@ const setUp = () => {
   ) => {
     const streams = captureStreams()
     const code = await run(argv, {
+      postEmbedder,
       ...extra,
       streams,
       tty: false,
@@ -395,6 +402,36 @@ describe("tg <profile> discover messages", () => {
     const second = await answer([...words, "--limit", "1", "--page", "2"])
     expect(second.items[0].rank).toBe(2)
     expect((await answer([...words, "--all"])).items.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it("ranks by meaning too when the model opens, and says so when it does not", async () => {
+    const without = setUp()
+    await without.sync()
+    await without.answer(["default", "discover", "chats", "designer"])
+    const words = await without.answer(["default", "discover", "messages", "ищу дизайнера"])
+    expect(words.missing).toEqual([
+      { field: "similarity", why: expect.stringMatching(/^ranked by words only: e5-small/) },
+    ])
+    expect(words.stderr).toMatch(/`tg default models download e5-small` adds ranking by meaning/)
+    expect(words.items[0].similarity).toBeNull()
+
+    let closed = 0
+    const near: OpenPostEmbedder = async () => ({
+      key: "fake:1",
+      embed: async (texts) => texts.map(() => new Float32Array([1, 0])),
+      close: async () => {
+        closed++
+      },
+    })
+    const withModel = setUp(near)
+    await withModel.sync()
+    await withModel.answer(["default", "discover", "chats", "designer"])
+    const both = await withModel.answer(["default", "discover", "messages", "ищу дизайнера"])
+    expect(both.missing).toBeUndefined()
+    expect(both.stderr).toMatch(/embedding \d+ kept posts with e5-small/)
+    expect(both.items[0]).toMatchObject({ link: "https://t.me/designer_feed/101", similarity: 1 })
+    expect(both.items[0].why.at(-1)).toBe("near in meaning to the topic: 1.00")
+    expect(closed).toBe(1)
   })
 
   it("never spends Stars unasked: a paid search without --allow-stars only reports the price", async () => {

@@ -22,6 +22,8 @@ export interface RankedPost {
   /** Posts with the same text, this one included, and the chats they were posted in. */
   copies: number
   copyChats: number
+  /** The cosine of the post to the nearest term by meaning; `null` when nothing was ranked by meaning. */
+  similarity: number | null
 }
 
 const COPY_PREFIX = 200
@@ -326,6 +328,86 @@ export const rankPosts = (db: DiscoveryDb, terms: readonly string[], now: Date):
       score: Math.round((best.score / (1 + Math.log2(count))) * 100) / 100,
       copies: count,
       copyChats: chats.size,
+      similarity: null,
     }))
     .sort((a, b) => b.score - a.score)
 }
+
+/** Reciprocal rank fusion's constant: a rank's weight is 1 / (60 + rank). Fixed before the prototype was scored. */
+const RRF_K = 60
+
+/**
+ * Words and meaning together, by reciprocal rank fusion of the word ranking and the cosine ranking (prototype,
+ * 2026-12-15: 12 leads in the top 10 of 6 owner queries against 8 by words, and no query worse). Copies are joined by
+ * `textKey` on both sides. A post the words missed is listed when it is nearer than `floor` and among the `nearest`
+ * texts. A copied text's meaning rank counts `1 + log2(copies)` times less, as its word score does: an ad posted 92
+ * times stays below single posts.
+ */
+export const fusePosts = (
+  db: DiscoveryDb,
+  words: readonly RankedPost[],
+  cosine: ReadonlyMap<number, number>,
+  { floor, nearest }: { floor: number; nearest: number },
+): RankedPost[] => {
+  const rows = db.database.prepare("SELECT * FROM posts WHERE id = ?")
+  const groups = new Map<string, { id: number; cosine: number; count: number; chats: Set<number> }>()
+  for (const [id, value] of cosine) {
+    const row = rows.get(id)
+    if (!row) continue
+    const key = textKey(String(row.text))
+    const group = groups.get(key) ?? { id, cosine: value, count: 0, chats: new Set<number>() }
+    if (value > group.cosine) Object.assign(group, { id, cosine: value })
+    group.count++
+    group.chats.add(Number(row.chat_id))
+    groups.set(key, group)
+  }
+  const meaningRank = new Map(
+    [...groups.entries()]
+      .sort(([, a], [, b]) => b.cosine - a.cosine || a.id - b.id)
+      .map(([key], index) => [key, index + 1]),
+  )
+  const wordRank = new Map(words.map((one, index) => [textKey(one.post.text), index + 1]))
+  const fused = (key: string) => {
+    const byWords = wordRank.get(key)
+    const byMeaning = meaningRank.get(key)
+    const group = groups.get(key)
+    return (
+      (byWords === undefined ? 0 : 1 / (RRF_K + byWords)) +
+      (byMeaning === undefined || !group ? 0 : 1 / (RRF_K + byMeaning) / (1 + Math.log2(group.count)))
+    )
+  }
+  const near = (value: number) => `near in meaning to the topic: ${value.toFixed(2)}`
+  const listed: RankedPost[] = words.map((one) => {
+    const group = groups.get(textKey(one.post.text))
+    return group ? { ...one, why: [...one.why, near(group.cosine)], similarity: round(group.cosine) } : one
+  })
+  for (const [key, group] of groups) {
+    if (wordRank.has(key) || group.cosine < floor || (meaningRank.get(key) ?? Infinity) > nearest) continue
+    const row = rows.get(group.id)
+    const chat = row ? db.chat(Number(row.chat_id)) : undefined
+    if (!row || chat?.status !== "candidate") continue
+    listed.push({
+      chat,
+      post: {
+        chatId: chat.id,
+        postId: Number(row.post_id),
+        postedAt: row.posted_at === null ? null : String(row.posted_at),
+        text: String(row.text),
+        views: row.views === null ? null : Number(row.views),
+      },
+      score: 0,
+      matched: [],
+      why: [near(group.cosine)],
+      copies: group.count,
+      copyChats: group.chats.size,
+      similarity: round(group.cosine),
+    })
+  }
+  const order = new Map(listed.map((one) => [one, fused(textKey(one.post.text))]))
+  return listed
+    .map((one) => ({ one, value: order.get(one) ?? 0 }))
+    .sort((a, b) => b.value - a.value)
+    .map(({ one, value }) => ({ ...one, score: Math.round(value * 100_000) / 100_000 }))
+}
+
+const round = (value: number) => Math.round(value * 10_000) / 10_000

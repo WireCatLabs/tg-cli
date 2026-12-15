@@ -5921,7 +5921,7 @@ tg discover chats <topic> [options]
 
 ### `tg discover messages`
 
-posts about a topic in public channels this account is not in, each with its t.me link. Searches the posts kept in discovery.db (filled by `discover chats` previews); --online also asks Telegram's search over all public channels' posts, which needs Telegram Premium and has a free daily quota. A search past the quota costs Stars and runs only with --allow-stars, at most that many; an agent over MCP never spends Stars
+posts about a topic in public channels this account is not in, each with its t.me link. Searches the posts kept in discovery.db (filled by `discover chats` previews), ranked by their words and, when the e5-small model is downloaded, by meaning too, on this computer; --online also asks Telegram's search over all public channels' posts, which needs Telegram Premium and has a free daily quota. A search past the quota costs Stars and runs only with --allow-stars, at most that many; an agent over MCP never spends Stars
 
 **Changes something on this computer only.**
 

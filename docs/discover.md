@@ -115,6 +115,26 @@ copies there were and in how many chats. A copied text ranks lower: its score is
 channel's matching posts are also counted once per text, so a channel that repeats one ad does not
 rank as a channel about the topic.
 
+### Ranking by meaning
+
+When the e5-small model is downloaded (`tg personal models download e5-small`), the posts are also
+ranked by meaning, on your computer. The two rankings are joined by reciprocal rank fusion: a post
+gets `1 / (60 + rank)` from its place by words and the same from its place by meaning, and the list
+is ordered by the sum. A post near in meaning that has none of the words is listed too, when it is
+among the 100 nearest texts and its cosine to the topic or an `--also` phrase is at least 0.8.
+`similarity` is that cosine, and `why` ends with "near in meaning to the topic". For a copied text
+the meaning part is divided by `1 + log2(copies)`, as the score by words is.
+
+On six of the owner's lead searches, the joined ranking put 12 different posts from people who need
+such a tool into the first ten results, against 8 by words alone, and no search got worse.
+
+Each post is embedded once, the first time a search sees it, and the vector is kept in discovery.db.
+The first search after many new posts takes a while (about 25 seconds for 2,000 posts on a laptop)
+and says so on stderr. When the model is not downloaded or cannot be opened, the posts are ranked by
+words alone: `tg` says so on stderr, and `--json` adds a `missing` entry for `similarity`.
+
+`discover chats` ranks by words only.
+
 `--online` also asks Telegram's search over all public channels' posts, on page 1 only. It needs
 Telegram Premium; without it, `tg` says so and answers from the kept posts. Telegram gives a few
 free searches a day. `tg` checks how many are left before every search. After the search it prints

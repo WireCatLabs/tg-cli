@@ -285,7 +285,8 @@ const messagesSubcommand = (discover: Command) =>
       .summary("posts about a topic in public channels this account is not in")
       .description(
         "posts about a topic in public channels this account is not in, each with its t.me link. Searches the posts " +
-          "kept in discovery.db (filled by `discover chats` previews); --online also asks Telegram's search over all " +
+          "kept in discovery.db (filled by `discover chats` previews), ranked by their words and, when the e5-small " +
+          "model is downloaded, by meaning too, on this computer; --online also asks Telegram's search over all " +
           "public channels' posts, which needs Telegram Premium and has a free daily quota. A search past the quota " +
           "costs Stars and runs only with --allow-stars, at most that many; an agent over MCP never spends Stars",
       )
@@ -333,9 +334,26 @@ const messagesSubcommand = (discover: Command) =>
                 membership,
               )
             : undefined
-          return { search, ranked: discoverPosts(tools.db, terms, new Date()) }
+          const { MEANING_MODEL } = await import("../discover/meaning.js")
+          const open =
+            environmentOf<Environment>(this).postEmbedder ??
+            (async () => {
+              const { openMeetingEmbedder } = await import("@wirecat/cli-core")
+              return openMeetingEmbedder(MEANING_MODEL, { env: context.env })
+            })
+          const found = await discoverPosts(tools.db, terms, new Date(), {
+            open,
+            note: (line) => context.renderer.warn(line),
+          })
+          return { search, ...found }
         })
-        const { search, ranked } = answer
+        const { search, ranked, meaning } = answer
+        const wordsOnly =
+          meaning && "unavailable" in meaning
+            ? `ranked by words only: ${meaning.model} could not be opened (${meaning.unavailable}); ` +
+              `\`${commandFor(context, `models download ${meaning.model}`)}\` adds ranking by meaning`
+            : undefined
+        if (wordsOnly) context.renderer.warn(wordsOnly)
         const items = ranked.slice(offset, offset + limit).map((one, index) => ({
           rank: offset + index + 1,
           link: one.chat.username ? `https://t.me/${one.chat.username}/${one.post.postId}` : null,
@@ -351,6 +369,7 @@ const messagesSubcommand = (discover: Command) =>
           score: one.score,
           copies: one.copies,
           copy_chats: one.copyChats,
+          similarity: one.similarity,
         }))
         if (search?.quota)
           context.renderer.warn(
@@ -366,6 +385,10 @@ const messagesSubcommand = (discover: Command) =>
         if (search?.skipped) context.renderer.warn(search.skipped)
         if (search?.stopped) context.renderer.warn(stoppedNote(search.stopped))
         const why = search?.skipped ?? (search?.stopped ? stoppedNote(search.stopped) : undefined)
+        const missing = [
+          ...(why ? [{ field: "items", why }] : []),
+          ...(wordsOnly ? [{ field: "similarity", why: wordsOnly }] : []),
+        ]
         renderAnswer(
           this,
           context,
@@ -373,7 +396,7 @@ const messagesSubcommand = (discover: Command) =>
             items,
             hasMore: ranked.length > offset + limit,
             args: { topic, also: options.also },
-            ...(why ? { missing: [{ field: "items", why }] } : {}),
+            ...(missing.length > 0 ? { missing } : {}),
           }),
           () =>
             items.length === 0
