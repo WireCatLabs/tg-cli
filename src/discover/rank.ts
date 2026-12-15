@@ -15,7 +15,10 @@ export interface RankedPost {
   chat: StoredChat
   post: StoredPost
   score: number
+  /** The topic's words the post has, as typed; its other forms count, so "чатам" stands for "чаты" too. */
   matched: string[]
+  /** Telegram's post search returning it, and which words of which term it has. */
+  why: string[]
   /** Posts with the same text, this one included, and the chats they were posted in. */
   copies: number
   copyChats: number
@@ -220,18 +223,72 @@ export const rankChats = (db: DiscoveryDb, account: string, terms: readonly stri
     )
 }
 
+const WORD = /[\p{L}\p{N}_]+/gu
+
+/** A term's words for the kept-post match; one- and two-letter words ("по", "a") only when nothing longer is left. */
+export const wordsOf = (term: string): string[] => {
+  const all = [...new Set(term.match(WORD) ?? [])]
+  const long = all.filter((word) => word.length >= 3)
+  return long.length > 0 ? long : all
+}
+
 /**
- * Stored posts that name the topic's words, the most words first, then the newest. A text reposted by many chats
+ * The start of a word that its other forms share: "чатам" finds "чаты", "дизайнера" finds "дизайнер". Cut by length,
+ * not by a dictionary, so it works the same for any language; the trigram index needs at least three letters.
+ */
+export const stemOf = (word: string): string =>
+  word.length >= 5 && /^\p{L}+$/u.test(word) ? word.slice(0, Math.max(3, Math.ceil(word.length * 0.6))) : word
+
+/** A post that has most of a term's words counts: all of one or two words, more than half of three or more. */
+const enoughOf = (words: number): number => (words <= 2 ? words : Math.floor(words / 2) + 1)
+
+/** Telegram's own search found the post for the topic: worth half of a full local match, and never filtered out. */
+const TELEGRAM_HIT = 1
+
+/**
+ * Kept posts on the topic, best first. A post Telegram's post search returned for one of the terms is always listed
+ * (Telegram matched it, with word forms and order the local match may miss); any other kept post needs most of a
+ * term's words, each word matched by its stem. Then the most words, then the newest. A text reposted by many chats
  * or many times is one row: the best copy, with how many copies there were and in how many chats.
  */
 export const rankPosts = (db: DiscoveryDb, terms: readonly string[], now: Date): RankedPost[] => {
-  const matched = new Map<number, string[]>()
-  for (const term of terms)
-    for (const [, found] of postHits(db, term))
-      for (const id of found.keys()) matched.set(id, [...(matched.get(id) ?? []), term])
+  const local = new Map<number, Map<string, string[]>>()
+  const wordsByTerm = new Map(terms.map((term) => [term, wordsOf(term)]))
+  for (const [term, words] of wordsByTerm)
+    for (const word of words)
+      for (const [, found] of postHits(db, stemOf(word)))
+        for (const id of found.keys()) {
+          const byTerm = local.get(id) ?? new Map<string, string[]>()
+          byTerm.set(term, [...(byTerm.get(term) ?? []), word])
+          local.set(id, byTerm)
+        }
+  const telegram = db.postHits(terms)
+  const listed = new Set([
+    ...telegram.keys(),
+    ...[...local.entries()]
+      .filter(([, byTerm]) =>
+        [...byTerm.entries()].some(([term, found]) => found.length >= enoughOf(wordsByTerm.get(term)?.length ?? 0)),
+      )
+      .map(([id]) => id),
+  ])
+  const quoted = (words: readonly string[]) => words.map((word) => `"${word}"`).join(", ")
   const posts = db.database.prepare("SELECT * FROM posts WHERE id = ?")
-  const ranked = [...matched.entries()]
-    .flatMap(([id, words]) => {
+  const ranked = [...listed]
+    .flatMap((id) => {
+      const byTerm = local.get(id) ?? new Map<string, string[]>()
+      const queries = telegram.get(id) ?? []
+      let points = queries.length > 0 ? TELEGRAM_HIT : 0
+      const why = queries.map((query) => `Telegram's post search returned it for "${query}"`)
+      for (const [term, found] of byTerm) {
+        const total = wordsByTerm.get(term)?.length ?? found.length
+        points += (2 * found.length) / total
+        why.push(
+          total === 1 && found[0] === term
+            ? `has "${term}"`
+            : `has ${quoted(found)}: ${found.length} of ${total} words of "${term}"`,
+        )
+      }
+      const words = [...new Set([...byTerm.values()].flat())]
       const row = posts.get(id)
       if (!row) return []
       const chat = db.chat(Number(row.chat_id))
@@ -245,7 +302,7 @@ export const rankPosts = (db: DiscoveryDb, terms: readonly string[], now: Date):
       }
       const ageDays = post.postedAt ? (now.getTime() - Date.parse(post.postedAt)) / 86_400_000 : 90
       const fresh = Math.max(0, 1 - ageDays / 90)
-      return [{ chat, post, score: Math.round((words.length * 2 + fresh) * 100) / 100, matched: words }]
+      return [{ chat, post, score: Math.round((points + fresh) * 100) / 100, matched: words, why }]
     })
     .sort(
       (a, b) =>

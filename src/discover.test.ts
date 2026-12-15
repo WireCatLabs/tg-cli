@@ -497,6 +497,41 @@ describe("tg <profile> discover messages", () => {
     expect(found.stderr).toMatch(/8 of 10 free searches left today, 11 posts found, 2 different texts in 3 pages/)
   })
 
+  it("lists every post Telegram's search returned, whatever word forms and order, on every page", async () => {
+    const { calls, answer, sync } = setUp()
+    await sync()
+    const at = (minute: number) => new Date(Date.UTC(2026, 11, 13, 10, minute)).toISOString()
+    const texts = [
+      "Мой бот в Телеграме на Claude Code читает чаты",
+      "Подключил MCP к телеге, теперь Claude кодит",
+      "Как выгрузить всю переписку",
+    ]
+    const found = fakeTelegram(calls, {
+      searchPosts: async () => ({
+        posts: texts.map((text, index) => ({ chat: UI_DAILY, postId: 70 + index, postedAt: at(index), text })),
+      }),
+    })
+    const topic = "Claude Code телеграм"
+    const first = await answer(["default", "discover", "messages", topic, "--online", "--limit", "2"], found)
+    expect(first.stderr).toMatch(/3 posts found, 3 different texts/)
+    expect(first.items.map((item: { post_id: number }) => item.post_id)).toEqual([70, 71])
+    const returned = `Telegram's post search returned it for "claude code телеграм"`
+    expect(first.items[0].why).toEqual([
+      returned,
+      `has "claude", "code", "телеграм": 3 of 3 words of "claude code телеграм"`,
+    ])
+    expect(first.items[1].why).toEqual([returned, `has "claude", "телеграм": 2 of 3 words of "claude code телеграм"`])
+    const second = await answer(
+      ["default", "discover", "messages", topic, "--online", "--limit", "2", "--page", "2"],
+      found,
+    )
+    expect(second.items.map((item: { post_id: number }) => item.post_id)).toEqual([72])
+    expect(second.items[0]).toMatchObject({ why: [returned], matched: [] })
+    expect(calls.searchPosts).toBe(1)
+    const offline = await answer(["default", "discover", "messages", "чат в телеграме claude"])
+    expect(offline.items.map((item: { post_id: number }) => item.post_id)).toEqual([70])
+  })
+
   it("without Premium, the post search is skipped and the kept posts still answer", async () => {
     const { calls, answer, sync } = setUp()
     await sync()

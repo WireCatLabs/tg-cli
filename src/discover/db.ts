@@ -75,6 +75,10 @@ export const POSTS_PER_CHAT = 50
 const STATUS_WEIGHT: Record<StoredChat["status"], number> = { joined: 3, candidate: 2, person: 1, missing: 0 }
 export const POSTS_KEPT_DAYS = 90
 
+/** A post Telegram's post search returned for a topic; it is kept by when it was found, not by when it was posted. */
+const IS_HIT = `EXISTS (SELECT 1 FROM post_hits h WHERE h.chat_id = posts.chat_id AND h.post_id = posts.post_id)`
+const AGED_BY = `CASE WHEN ${IS_HIT} THEN fetched_at ELSE coalesce(posted_at, fetched_at) END`
+
 /** Beside the message store and never inside it: the owner's messages and strangers' posts stay in separate files. */
 export const discoveryPath = (env: NodeJS.ProcessEnv): string => join(dirname(storePath(env)), "discovery.db")
 
@@ -126,6 +130,13 @@ const SCHEMA = `
     source TEXT NOT NULL,
     fetched_at TEXT NOT NULL,
     UNIQUE (chat_id, post_id)
+  );
+  CREATE TABLE IF NOT EXISTS post_hits (
+    chat_id INTEGER NOT NULL REFERENCES chats(id),
+    post_id INTEGER NOT NULL,
+    query TEXT NOT NULL,
+    seen_at TEXT NOT NULL,
+    PRIMARY KEY (chat_id, post_id, query)
   );
   CREATE TABLE IF NOT EXISTS calls (
     account TEXT NOT NULL,
@@ -204,9 +215,14 @@ export class DiscoveryDb {
       const columns = database.prepare("PRAGMA table_info(observations)").all()
       if (!columns.some((column) => column.name === "via"))
         database.exec("ALTER TABLE observations ADD COLUMN via TEXT")
-      // A chat never previewed again would keep its posts for ever; a post without a date ages by when it was read.
+      // A chat never previewed again would keep its posts for ever; a post without a date ages by when it was read,
+      // and so does one Telegram's post search returned: that search reaches years back.
       const oldest = new Date(now().getTime() - POSTS_KEPT_DAYS * 86_400_000).toISOString()
-      database.prepare("DELETE FROM posts WHERE coalesce(posted_at, fetched_at) < ?").run(oldest)
+      database.prepare(`DELETE FROM posts WHERE ${AGED_BY} < ?`).run(oldest)
+      database.exec(
+        `DELETE FROM post_hits WHERE NOT EXISTS
+           (SELECT 1 FROM posts p WHERE p.chat_id = post_hits.chat_id AND p.post_id = post_hits.post_id)`,
+      )
     } catch (error) {
       database.close()
       throw error
@@ -262,9 +278,10 @@ export class DiscoveryDb {
    */
   #merge(kept: StoredChat, gone: StoredChat): void {
     const run = (sql: string, ...values: SqlValue[]) => this.database.prepare(sql).run(...values)
-    for (const table of ["observations", "posts"])
+    for (const table of ["observations", "posts", "post_hits"])
       run(`UPDATE OR IGNORE ${table} SET chat_id = ? WHERE chat_id = ?`, kept.id, gone.id)
     run("DELETE FROM posts WHERE chat_id = ?", gone.id)
+    run("DELETE FROM post_hits WHERE chat_id = ?", gone.id)
     run("DELETE FROM observations WHERE chat_id = ?", gone.id)
     run("UPDATE OR IGNORE edges SET from_chat = ? WHERE from_chat = ?", kept.id, gone.id)
     run("UPDATE OR IGNORE edges SET to_chat = ? WHERE to_chat = ?", kept.id, gone.id)
@@ -406,22 +423,60 @@ export class DiscoveryDb {
   }
 
   /** Keeps the newest posts of a chat within the limits above; a post seen again keeps one row. */
-  savePosts(chatId: number, posts: Omit<StoredPost, "chatId">[], source: Source): void {
+  /**
+   * Keeps the newest posts of a chat within the limits above; a post seen again keeps one row. With `query`, the
+   * posts are what Telegram's post search returned for it: they are kept apart from the per-chat limit, so a channel
+   * whose preview filled it still shows them.
+   */
+  savePosts(chatId: number, posts: Omit<StoredPost, "chatId">[], source: Source, query?: string): void {
     const now = this.#stamp()
     const insert = this.database.prepare(
       `INSERT INTO posts (chat_id, post_id, posted_at, text, views, source, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (chat_id, post_id) DO UPDATE SET text = excluded.text, views = excluded.views,
          fetched_at = excluded.fetched_at`,
     )
-    for (const post of posts) insert.run(chatId, post.postId, post.postedAt, post.text, post.views, source, now)
+    const hit = this.database.prepare(
+      `INSERT INTO post_hits (chat_id, post_id, query, seen_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (chat_id, post_id, query) DO UPDATE SET seen_at = excluded.seen_at`,
+    )
+    for (const post of posts) {
+      insert.run(chatId, post.postId, post.postedAt, post.text, post.views, source, now)
+      if (query !== undefined) hit.run(chatId, post.postId, query, now)
+    }
     const oldest = new Date(this.now().getTime() - POSTS_KEPT_DAYS * 86_400_000).toISOString()
     this.database
       .prepare(
         `DELETE FROM posts WHERE chat_id = ? AND (
-           (posted_at IS NOT NULL AND posted_at < ?)
-           OR id NOT IN (SELECT id FROM posts WHERE chat_id = ? ORDER BY post_id DESC LIMIT ?))`,
+           ${AGED_BY} < ?
+           OR (NOT ${IS_HIT}
+             AND id NOT IN (SELECT id FROM posts p WHERE p.chat_id = ? AND NOT EXISTS
+               (SELECT 1 FROM post_hits h WHERE h.chat_id = p.chat_id AND h.post_id = p.post_id)
+               ORDER BY post_id DESC LIMIT ?)))`,
       )
       .run(chatId, oldest, chatId, POSTS_PER_CHAT)
+    this.database
+      .prepare(
+        `DELETE FROM post_hits WHERE chat_id = ? AND NOT EXISTS
+           (SELECT 1 FROM posts p WHERE p.chat_id = post_hits.chat_id AND p.post_id = post_hits.post_id)`,
+      )
+      .run(chatId)
+  }
+
+  /** Posts Telegram's post search returned for any of these queries, by row id, with the queries for each. */
+  postHits(queries: readonly string[]): Map<number, string[]> {
+    const found = new Map<number, string[]>()
+    if (queries.length === 0) return found
+    const rows = this.database
+      .prepare(
+        `SELECT p.id, h.query FROM post_hits h JOIN posts p ON p.chat_id = h.chat_id AND p.post_id = h.post_id
+         WHERE h.query IN (${queries.map(() => "?").join(", ")})`,
+      )
+      .all(...queries)
+    for (const row of rows) {
+      const id = Number(row.id)
+      found.set(id, [...(found.get(id) ?? []), String(row.query)])
+    }
+    return found
   }
 
   /** Calls this account made today (UTC), and one more counted when `add` is set. */
