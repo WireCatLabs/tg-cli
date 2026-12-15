@@ -138,6 +138,12 @@ const SCHEMA = `
     seen_at TEXT NOT NULL,
     PRIMARY KEY (chat_id, post_id, query)
   );
+  CREATE TABLE IF NOT EXISTS post_vectors (
+    model TEXT NOT NULL,
+    text_hash TEXT NOT NULL,
+    vector BLOB NOT NULL,
+    PRIMARY KEY (model, text_hash)
+  );
   CREATE TABLE IF NOT EXISTS calls (
     account TEXT NOT NULL,
     day TEXT NOT NULL,
@@ -477,6 +483,47 @@ export class DiscoveryDb {
       found.set(id, [...(found.get(id) ?? []), String(row.query)])
     }
     return found
+  }
+
+  /** The kept vectors of one model, by the hash of the text they were made from. */
+  vectors(model: string): Map<string, Float32Array> {
+    const found = new Map<string, Float32Array>()
+    for (const row of this.database.prepare("SELECT text_hash, vector FROM post_vectors WHERE model = ?").all(model)) {
+      const bytes = row.vector as Uint8Array
+      // A copy, aligned: the driver's buffer may start at any byte.
+      found.set(String(row.text_hash), new Float32Array(new Uint8Array(bytes).buffer))
+    }
+    return found
+  }
+
+  saveVectors(model: string, vectors: ReadonlyMap<string, Float32Array>): void {
+    const insert = this.database.prepare(
+      "INSERT OR REPLACE INTO post_vectors (model, text_hash, vector) VALUES (?, ?, ?)",
+    )
+    this.database.exec("SAVEPOINT save_vectors")
+    try {
+      for (const [hash, vector] of vectors)
+        insert.run(model, hash, new Uint8Array(vector.buffer, vector.byteOffset, vector.byteLength))
+      this.database.exec("RELEASE save_vectors")
+    } catch (error) {
+      this.database.exec("ROLLBACK TO save_vectors")
+      this.database.exec("RELEASE save_vectors")
+      throw error
+    }
+  }
+
+  /** Vectors of texts no kept post has any more: posts age out and an edited post's text changes. */
+  forgetVectors(keep: ReadonlySet<string>): number {
+    const gone = this.database
+      .prepare("SELECT DISTINCT text_hash FROM post_vectors")
+      .all()
+      .map((row) => String(row.text_hash))
+      .filter((hash) => !keep.has(hash))
+    if (gone.length === 0) return 0
+    this.database
+      .prepare("DELETE FROM post_vectors WHERE text_hash IN (SELECT value FROM json_each(?))")
+      .run(JSON.stringify(gone))
+    return gone.length
   }
 
   /** Calls this account made today (UTC), and one more counted when `add` is set. */

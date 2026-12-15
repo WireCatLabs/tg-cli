@@ -20,6 +20,7 @@ import {
 import type { Command } from "commander"
 import { resolveSettings, TG } from "../app.js"
 import type { FetchLike } from "../bot/transport.js"
+import type { OpenPostEmbedder } from "../discover/meaning.js"
 import { isolated, sessionFile } from "../paths.js"
 import { proxyLabel } from "../proxy.js"
 import type { Check, TelegramAdapter } from "../telegram/adapter.js"
@@ -45,6 +46,8 @@ export interface Environment extends BaseEnvironment {
   /** Tests hand in a stand-in for t.me's public pages, and a clock that never really waits. */
   webFetch?: WebFetch
   sleep?: (ms: number) => Promise<void>
+  /** Tests hand in a stand-in for the model that ranks discovered posts by meaning. */
+  postEmbedder?: OpenPostEmbedder
 }
 
 export type Adapter = MessengerAdapter & Pick<TelegramAdapter, "login"> & Partial<Pick<TelegramAdapter, "discovery">>

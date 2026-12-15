@@ -3,9 +3,10 @@ import type { CacheDatabase } from "@wirecat/cli-core"
 import { type CallBudget, DiscoveryStopped } from "./budget.js"
 import type { ChatFacts, DiscoveryDb, StoredChat } from "./db.js"
 import type { ChatReference } from "./links.js"
+import { MEANING_FLOOR, MEANING_NEAREST, type Nearness, nearness, type OpenPostEmbedder } from "./meaning.js"
 import { type Membership, membershipOf, scanOwnChats } from "./own-chats.js"
 import type { DiscoveryTelegram, PostCursor, PostPage, PostSearchQuota, PublicChat } from "./port.js"
-import { type RankedPost, rankChats, rankPosts, termsOf, textKey, topicKey } from "./rank.js"
+import { fusePosts, type RankedPost, rankChats, rankPosts, termsOf, textKey, topicKey } from "./rank.js"
 import type { WebCard } from "./web.js"
 
 export interface Stopped {
@@ -411,5 +412,25 @@ export const searchPostsLive = async (
   return report
 }
 
-export const discoverPosts = (db: DiscoveryDb, terms: readonly string[], now: Date): RankedPost[] =>
-  rankPosts(db, terms, now)
+export interface FoundPosts {
+  ranked: RankedPost[]
+  /** How the meaning half went: absent when it was not asked for. */
+  meaning?: Nearness
+}
+
+/** The kept posts by their words, and by meaning too when a model can be opened; by words alone when not. */
+export const discoverPosts = async (
+  db: DiscoveryDb,
+  terms: readonly string[],
+  now: Date,
+  meaning?: { open: OpenPostEmbedder; note: (line: string) => void },
+): Promise<FoundPosts> => {
+  const words = rankPosts(db, terms, now)
+  if (!meaning) return { ranked: words }
+  const near = await nearness(db, terms, meaning.open, meaning.note)
+  if ("unavailable" in near) return { ranked: words, meaning: near }
+  return {
+    ranked: fusePosts(db, words, near.cosine, { floor: MEANING_FLOOR, nearest: MEANING_NEAREST }),
+    meaning: near,
+  }
+}
