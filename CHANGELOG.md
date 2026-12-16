@@ -3,6 +3,26 @@
 Notable changes to `@wirecat/tg-cli`. One section per version, newest first; versions follow
 [semantic versioning](https://semver.org), so before `1.0.0` the command interface may still change.
 
+## 0.149.8 — 16.12.2026
+
+### Added
+
+- **`discover messages` ranks the kept posts by meaning as well as by words.** With the e5-small model downloaded,
+  the word ranking and a ranking by meaning are joined (reciprocal rank fusion), and a post near the topic in meaning
+  is listed even when it has none of its words. On six lead searches it put 12 different posts from people who need
+  such a tool into the first ten results, against 8 by words alone. Each post is embedded once and its vector kept in
+  discovery.db. Each result has `similarity`, and `score` is then the joined score. Without the model the posts are ranked by words alone, and `tg` says
+  so on stderr and in `missing`.
+
+### Fixed
+
+- **A cold `search all` reads less and ends sooner.** Five steps no longer read rows they never keep: people on the
+  page no longer list every recipient of every sent mail, a chat named in the question is counted from the scope
+  index, the messages lane no longer counts hits past its page, the meetings lane checks whether any passage has a
+  vector instead of counting them, and a "later" question finds its rare words through the full-text index. On a
+  9.7 GB store a replay of these changes took three cold questions from 13.7-19.6 s to 10.1-16.7 s and from
+  1.7-1.9 GB read to 1.0-1.3 GB, with the same output. No store migration (cli-core 3.22.7).
+
 ## 0.149.7 — 15.12.2026
 
 ### Fixed
