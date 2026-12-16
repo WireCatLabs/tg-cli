@@ -440,12 +440,13 @@ from a development checkout (with its own `WCTG_*_DIR` folders) is written but n
 - It gets the profile and the `WCTG_*_DIR` and `MESSAGING_STORE` variables of the shell that ran
   `server install`, and nothing else.
 - **Check it once after `server start`:** `tg personal server logs`. A service reads the app from the keyring.
-  A keyring that stays locked until you log in makes it fail; systemd tries again every 30 s, and the
-  logs say why.
+  A keyring that stays locked until you log in does not stop it: serve stays up, logs once that it waits for the
+  keyring, looks again after 30 s, doubling to 5 minutes, and connects by itself once the keyring opens.
+  `tg personal server status` says `Waiting for the keyring` meanwhile.
 - **An already revoked login prevents startup.** `serve` checks it before reporting readiness and exits with
   code 4; the installed unit then stays down. Log in with `tg personal session start`, then `tg personal server start`.
   A login revoked while the service runs ends it with code 4 too, within about 15 minutes.
-  If app credentials are unavailable while a saved session exists, serve exits with code 12 and systemd retries.
+  If app credentials are out of reach while a saved session exists, serve waits for the keyring as above.
   On macOS the agent does not restart after any failure, since launchd cannot exclude one exit code;
   start it again with `tg personal server start`. Run `tg personal server install` again to update an older unit.
 - `tg personal server uninstall` disables and removes the unit. Stop it first.

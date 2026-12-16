@@ -129,9 +129,9 @@ XDG_RUNTIME_DIR=/run/user/$(id -u) tg personal chats list
 ```
 
 For cron, see [running on a schedule](recipes.md#running-on-a-schedule). The keyring may also be locked until
-you log in to the computer. `serve` and a `tg personal schedule` run then exit with code `12`
-(`provider_unavailable`) instead: the service tries again every 30 s, and a daily or one-off schedule waits for the
-login and tries again for up to 12 hours.
+you log in to the computer. `serve` then stays up and waits: it looks again after 30 s, doubling to 5 minutes, and
+connects by itself once the keyring opens. A `tg personal schedule` run exits with code `12` (`provider_unavailable`)
+instead, and a daily or one-off schedule waits for the login and tries again for up to 12 hours.
 
 ### "not logged in, or the session was ended — run `tg session start`"
 
@@ -431,8 +431,9 @@ it again.
 `tg personal server status --json` includes `stopped` and `unit.exitCode` when the last normal exit was one
 the unit does not restart on. For exit 4, renew the session with `tg personal session start`, then `tg personal server start`.
 For exit 6, the unit names a profile this computer does not have: install it again under the right name.
-`tg personal server logs` says why. Under a service, the usual reason is the keyring: a service starts before
-the keyring is open, or without `XDG_RUNTIME_DIR`. After moving Node or `tg`, run
+`tg personal server logs` says why. A locked keyring does not stop it: serve runs, `server status` says
+`Waiting for the keyring`, and it connects by itself once the keyring opens. If it keeps waiting after you have
+logged in, the service may run without `XDG_RUNTIME_DIR`: `tg personal doctor` shows it. After moving Node or `tg`, run
 `tg personal server install` again: the unit runs the paths that installed it ([running as a service](archive.md#as-a-service)).
 
 ## Report a problem
