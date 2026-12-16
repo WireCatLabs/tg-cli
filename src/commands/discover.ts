@@ -22,7 +22,7 @@ import type { Stopped } from "../discover/run.js"
 import { type Adapter, type CommandContext, type Environment, forCommand } from "./context.js"
 
 // Pacing, retries and up to 50 previews at a few seconds each outlast a one-shot command's default deadline.
-const DISCOVER_LIMIT_MS = 30 * 60_000
+export const DISCOVER_LIMIT_MS = 30 * 60_000
 
 /** Seconds between two discovery calls to Telegram, before jitter (owner, 2026-12-14: a pace, not a hard cap). */
 export const DEFAULT_PACE_SECONDS = 3
@@ -30,7 +30,7 @@ export const DEFAULT_DAILY_CAP = 200
 const WEB_PACE_SECONDS = 2.5
 const PREVIEW_MAX_AGE_DAYS = 7
 
-const wholeNumber =
+export const wholeNumber =
   (min: number, max: number) =>
   (value: string): number => {
     const number = Number(value)
@@ -39,7 +39,7 @@ const wholeNumber =
     return number
   }
 
-const listOf = (value: string | undefined): string[] =>
+export const listOf = (value: string | undefined): string[] =>
   (value ?? "")
     .split(",")
     .map((word) => word.trim())
@@ -55,7 +55,7 @@ const paceOf = (context: CommandContext) => ({
 
 const commandFor = (context: CommandContext, words: string) => `tg ${asFirstWord(context.profile)}${words}`
 
-const stoppedNote = (stopped: Stopped): string =>
+export const stoppedNote = (stopped: Stopped): string =>
   stopped.resumeAt ? `${stopped.message} (resume after ${stopped.resumeAt})` : stopped.message
 
 const openTools = async (command: Command, context: CommandContext, account: string, online: boolean) => {
@@ -113,7 +113,7 @@ const openTools = async (command: Command, context: CommandContext, account: str
  * What both subcommands share: the discovery file, the owner's store read-only, and — when asked — one Telegram
  * connection, tracked before its first call so `--timeout` can close it.
  */
-const withDiscovery = async <T>(
+export const withDiscovery = async <T>(
   command: Command,
   context: CommandContext,
   online: boolean,

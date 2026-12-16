@@ -275,6 +275,8 @@ export interface PostSearch {
   /** The most Stars the owner allows this one search to cost; absent, only a free search runs. */
   allowStars?: number
   limit: number
+  /** At most this many pages of a free search; each is one call to Telegram. */
+  pages?: number
 }
 
 export interface PostSearchReport {
@@ -359,7 +361,8 @@ export const searchPostsLive = async (
     }
     const texts = new Set<string>()
     let after: PostCursor | undefined
-    for (let page = 0; page < (quota.free ? POST_PAGES_MAX : 1); page++) {
+    const pages = quota.free ? Math.min(search.pages ?? POST_PAGES_MAX, POST_PAGES_MAX) : 1
+    for (let page = 0; page < pages; page++) {
       const cursor = after
       let found: PostPage
       try {

@@ -5944,6 +5944,87 @@ tg discover messages <topic> [options]
 
 **Example:** `tg personal discover messages "ищу дизайнера" --also "нужен дизайнер"`, `tg personal discover messages "need a designer" --online`
 
+### `tg discover searches`
+
+saved discover topics, run together; run --new reports each post once, for a daily lead list
+
+#### `tg discover searches create`
+
+save a discover topic under a name without running it; discover searches run runs it
+
+**Changes something on this computer only.**
+
+```sh
+tg discover searches create <name> <topic> [options]
+```
+
+| Argument | | What it is |
+|---|---|---|
+| `name` | required | up to 64 letters a–z, digits and hyphens, not only digits. |
+| `topic` | required | words a post would contain, as for discover messages. |
+
+| Option | What it does |
+|---|---|
+| `--also <words>` | more words for the same topic, comma-separated; searched in the kept posts only. |
+| `--replace` | overwrite a saved search of the same name. |
+
+**Example:** `tg personal discover searches create need-designer "ищу дизайнера" --also "need a designer"`
+
+#### `tg discover searches list`
+
+the saved discover searches, by name, with when each last ran and asked Telegram
+
+```sh
+tg discover searches list [query]
+```
+
+| Argument | | What it is |
+|---|---|---|
+| `query` | optional | field:value terms; this list filters by none yet. |
+
+**Example:** `tg personal discover searches list`
+
+#### `tg discover searches delete`
+
+delete a saved discover search; the posts it reported stay reported
+
+**Changes something on this computer only.**
+
+```sh
+tg discover searches delete <name>
+```
+
+| Argument | | What it is |
+|---|---|---|
+| `name` | required | a saved discover search's name. |
+
+**Example:** `tg personal discover searches delete need-designer`
+
+#### `tg discover searches run`
+
+run the saved discover searches, or the one named, as discover messages runs a topic: the kept posts ranked by words and, with the e5-small model, by meaning. Only posts since --since-time (7 days by default) and at most --limit a search are listed; a post two searches find is listed once. --new lists only posts no earlier --new run listed, the same text reposted elsewhere included, and records the ones it lists: for a scheduled run. --online also asks Telegram's post search, free searches only and never Stars, for at most --max-searches searches a run, those asked longest ago first, so a small daily quota rotates through them; it stops asking at the first search the quota does not cover. Joins and sends nothing
+
+**Changes something on this computer only.**
+
+```sh
+tg discover searches run [name] [options]
+```
+
+| Argument | | What it is |
+|---|---|---|
+| `name` | optional | one saved search; all of them when left out. |
+
+| Option | What it does |
+|---|---|
+| `--new` | only what is new since this command last ran with --new, each once; for scheduled runs. |
+| `--online` | also ask Telegram's post search, free searches only. |
+| `--max-searches <n>` | with --online: at most this many of Telegram's post searches this run. Default: `5`. |
+| `--max-pages <pages>` | with --online: at most this many pages of 50 posts a search; each page is one call. Default: `1`. |
+| `--since-time <time>` | only posts since this ISO 8601 time, or 36h, 7d ago. Default: `7d`. |
+| `--limit <n>` | at most this many posts from each saved search. Default: `10`. |
+
+**Example:** `tg personal discover searches run --new`, `tg personal discover searches run --new --online --max-searches 5`, `tg personal discover searches run need-designer --since-time 3d`
+
 ## `tg flood`
 
 the waits Telegram asked this profile to keep, and a hold on its writes

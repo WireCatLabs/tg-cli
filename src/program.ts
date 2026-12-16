@@ -52,6 +52,7 @@ import { needsBotApi } from "./bot-api-need.js"
 import { botMcp, TELEGRAM_BOT } from "./commands/bot.js"
 import { type Environment, SKILL, TELEGRAM } from "./commands/context.js"
 import { discoverCommand } from "./commands/discover.js"
+import { withSavedSearches } from "./commands/discover-searches.js"
 import { importCommand } from "./commands/import.js"
 import { withProxySecrets } from "./commands/proxy-config.js"
 import { sessionCommand } from "./commands/session.js"
@@ -183,7 +184,7 @@ export const definition: ProgramDefinition = {
     projectsCommand(TELEGRAM),
     searchCommand(TELEGRAM, { topics: true }),
     searchesCommand(TELEGRAM),
-    discoverCommand(),
+    withSavedSearches(discoverCommand()),
     floodCommand(TELEGRAM),
     repliesCommand(TELEGRAM),
     recipientsCommand(TELEGRAM),
