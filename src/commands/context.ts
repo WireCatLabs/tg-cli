@@ -92,8 +92,8 @@ const telegramOf = (command: Command, base: BaseContext) => {
     const resolved = given ?? credentials.read()
     if (!resolved) {
       const loggedIn = existsSync(sessionPath)
-      // serve's unit and a timer can start before the login unlocks the keyring: the unit restarts on this code,
-      // not on 4, and `schedule exec` tries the run again on its reason.
+      // serve's unit and a timer can start before the login unlocks the keyring: serve waits on this reason and
+      // connects once the keyring opens, and `schedule exec` tries the run again on it.
       const background = command.name() === "serve" || base.env.WCTG_SCHEDULED !== undefined
       const temporary = loggedIn && background
       // Logging in again would register another device, and the same environment would lose it again.
