@@ -73,6 +73,7 @@ const fakeTelegram = (calls: Calls, overrides: Partial<DiscoveryTelegram> = {}):
       username === "design_jobs_vlc" ? group("-1001005550009", username, "Design jobs VLC", 900) : undefined,
     recommendations: async (id) => (id === FEED.telegramId ? [UI_DAILY] : []),
     fullChannel: async (id) => (id === FEED.telegramId ? { about: "Новости для дизайнеров", linked: FEED_CHAT } : {}),
+    messageText: async () => undefined,
     postSearchQuota: async () => ({ free: true, totalDaily: 10, remains: 9, stars: 0 }),
     searchPosts: async () => ({ posts: [] }),
   }
@@ -247,6 +248,64 @@ describe("tg <profile> discover chats", () => {
     }
   })
 
+  it("reads a group's pinned rules without joining it, and says whether a stranger may post there", async () => {
+    const { calls, answer, sync } = setUp()
+    await sync()
+    const asked: [string, number][] = []
+    const telegram = fakeTelegram(calls, {
+      fullChannel: async (id) =>
+        id === UX_GROUP.telegramId
+          ? { about: "Дизайнеры в Испании", pinnedId: 7 }
+          : id === FEED.telegramId
+            ? { about: "Новости для дизайнеров", pinnedId: 3, linked: FEED_CHAT }
+            : {},
+      messageText: async (id, messageId) => {
+        asked.push([id, messageId])
+        return "Правила чата: без спама. Реклама только через админа @ux_admin.\nЗа флуд мут."
+      },
+    })
+    const found = await answer(["default", "discover", "chats", "дизайнер", "--also", "designer"], telegram)
+    // Only the group's pinned message is read: a channel takes no posts from strangers anyway.
+    expect(asked).toEqual([[UX_GROUP.telegramId, 7]])
+    const ux = found.items.find((item: { username: string }) => item.username === "ux_designers_es")
+    expect(ux).toMatchObject({ posting: "restricted" })
+    expect(ux.posting_rule).toBe("«Реклама только через админа» in the pinned message")
+    const feed = found.items.find((item: { username: string }) => item.username === "designer_feed")
+    expect(feed).toMatchObject({ posting: "restricted", posting_rule: "a channel: only its admins post" })
+    const jobs = found.items.find((item: { username: string }) => item.username === "design_jobs_vlc")
+    expect(jobs).toMatchObject({ posting: "unknown", posting_rule: null })
+    expect(found.missing).toEqual([
+      { field: "similarity", why: expect.stringMatching(/^ranked by words only: e5-small/) },
+    ])
+    expect(found.items.every((item: { similarity: unknown }) => item.similarity === null)).toBe(true)
+  })
+
+  it("ranks chats by meaning too when the model opens, and embeds each chat once", async () => {
+    // A stand-in model: what speaks of design is near, everything else far.
+    const near: OpenPostEmbedder = async () => ({
+      key: "fake:1",
+      embed: async (texts, kind) =>
+        texts.map((text) =>
+          kind === "query" || /дизайн|design|ui/i.test(text) ? new Float32Array([1, 0]) : new Float32Array([0, 1]),
+        ),
+      close: async () => {},
+    })
+    const { answer, sync } = setUp(near)
+    await sync()
+    const words = await answer(["default", "discover", "chats", "дизайнер", "--also", "designer"])
+    expect(words.missing).toBeUndefined()
+    expect(words.stderr).toMatch(/embedding what \d+ chats? (is|are) about with e5-small/)
+    const daily = words.items.find((item: { username: string }) => item.username === "ui_daily")
+    expect(daily.similarity).toBe(1)
+    expect(daily.why.at(-1)).toBe("near in meaning to the topic: 1.00")
+    const again = await answer(["default", "discover", "chats", "дизайнер", "--also", "designer", "--offline"])
+    expect(again.stderr).not.toMatch(/embedding what/)
+    expect(again.items.map((item: { username: string }) => item.username)).toEqual(
+      words.items.map((item: { username: string }) => item.username),
+    )
+    expect(again.items.at(-1).maybe_person).toBe(true)
+  })
+
   it("--offline asks nobody and ranks what is kept", async () => {
     const { calls, fetched, answer, sync, tg } = setUp()
     await sync()
@@ -300,7 +359,8 @@ describe("tg <profile> discover chats", () => {
       shortWait,
     )
     expect(slept).toContain(20_000)
-    expect(found.missing).toBeUndefined()
+    // Nothing is missing from the items: only the meaning half, as no test loads a model.
+    expect(found.missing.map((one: { field: string }) => one.field)).toEqual(["similarity"])
     expect(found.items.map((item: { username: string }) => item.username)).toContain("designer_feed")
   })
 
@@ -431,7 +491,8 @@ describe("tg <profile> discover messages", () => {
     expect(both.stderr).toMatch(/embedding \d+ kept posts with e5-small/)
     expect(both.items[0]).toMatchObject({ link: "https://t.me/designer_feed/101", similarity: 1 })
     expect(both.items[0].why.at(-1)).toBe("near in meaning to the topic: 1.00")
-    expect(closed).toBe(1)
+    // Opened and closed once by `discover chats`, once by `discover messages`.
+    expect(closed).toBe(2)
   })
 
   it("never spends Stars unasked: a paid search without --allow-stars only reports the price", async () => {

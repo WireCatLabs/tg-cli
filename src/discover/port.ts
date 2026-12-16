@@ -16,6 +16,8 @@ export interface PublicChat {
 export interface FullChannel {
   about?: string
   members?: number
+  /** The id of the pinned message, where a group usually states its rules. */
+  pinnedId?: number
   /** The channel's discussion group, or the channel a discussion group belongs to. */
   linked?: PublicChat
 }
@@ -61,6 +63,8 @@ export interface DiscoveryTelegram {
   resolveUsername(username: string): Promise<PublicChat | undefined>
   recommendations(telegramId: string): Promise<PublicChat[]>
   fullChannel(telegramId: string): Promise<FullChannel>
+  /** One message's text in a public chat, read without joining it; `undefined` when it is gone or has no text. */
+  messageText(telegramId: string, messageId: number): Promise<string | undefined>
   postSearchQuota(query: string): Promise<PostSearchQuota>
   /**
    * `stars` is the price `postSearchQuota` reported, passed only when the owner allowed spending it. `after` asks

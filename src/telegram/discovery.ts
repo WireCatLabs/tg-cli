@@ -88,8 +88,21 @@ export const telegramDiscovery = (feature: Feature): DiscoveryTelegram => {
         return {
           ...(full.about ? { about: full.about } : {}),
           ...(full.participantsCount === undefined ? {} : { members: full.participantsCount }),
+          ...(full.pinnedMsgId === undefined ? {} : { pinnedId: full.pinnedMsgId }),
           ...(linked ? { linked } : {}),
         }
+      }),
+    messageText: (telegramId, messageId) =>
+      feature.call(async () => {
+        const channel = await inputOf(telegramId)
+        const found = await feature.client.call({
+          _: "channels.getMessages",
+          channel,
+          id: [{ _: "inputMessageID", id: messageId }],
+        })
+        if (found._ === "messages.messagesNotModified") return undefined
+        const [message] = found.messages
+        return message?._ === "message" && message.message.trim().length > 0 ? message.message : undefined
       }),
     postSearchQuota: (query) =>
       feature.call(async () => quotaOf(await feature.client.call({ _: "channels.checkSearchPostsFlood", query }))),

@@ -227,9 +227,22 @@ const expandOne = async (options: DiscoverChatsOptions, membership: Membership, 
     }
   }
   const full = await budget.call(() => telegram.fullChannel(telegramId))
+  // A group's rules on ads are mostly in its pinned message: one more paced call, for groups only, and no join.
+  const pinnedId = full.pinnedId
+  const pinned =
+    current.kind === "group" && pinnedId !== undefined
+      ? await budget
+          .call(() => telegram.messageText(telegramId, pinnedId))
+          .catch((error: unknown) => {
+            // An unreadable pinned message leaves the rules unknown; it says nothing about the chat itself.
+            if (isCliError(error) && SKIPPED.has(error.code)) return undefined
+            throw error
+          })
+      : undefined
   db.saveChat({
     telegramId,
     ...(full.about ? { description: full.about } : {}),
+    ...(pinned ? { pinned } : {}),
     ...(full.members === undefined ? {} : { members: full.members }),
   })
   if (full.linked) {

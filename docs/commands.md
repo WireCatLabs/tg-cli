@@ -5895,7 +5895,7 @@ find public chats this account is not in, and their posts; joins nothing
 
 ### `tg discover chats`
 
-public channels and groups about a topic that this account is not in, each with why it matched and where it was found. Sources: links, @names and forwards in your own stored chats (no request), Telegram's search by title and username for the topic and each --also word, t.me previews of the best candidates, and channels Telegram recommends next to the best channels, with their discussion groups. Calls to Telegram are paced by the discover_pace setting (seconds, default 3) and stop at discover_daily_cap a day (default 200) or at the first wait over a minute. Everything found is kept in discovery.db beside the store, never in it. Joins and sends nothing; --offline and --page 2 on rank what is kept
+public channels and groups about a topic that this account is not in, each with why it matched and where it was found. Sources: links, @names and forwards in your own stored chats (no request), Telegram's search by title and username for the topic and each --also word, t.me previews of the best candidates, and channels Telegram recommends next to the best channels, with their discussion groups. Ranked by words and sources and, when the e5-small model is downloaded, by what each chat is about, on this computer; each result says whether the chat's rules let a stranger post there. Calls to Telegram are paced by the discover_pace setting (seconds, default 3) and stop at discover_daily_cap a day (default 200) or at the first wait over a minute. Everything found is kept in discovery.db beside the store, never in it. Joins and sends nothing; --offline and --page 2 on rank what is kept
 
 **Changes something on this computer only.**
 

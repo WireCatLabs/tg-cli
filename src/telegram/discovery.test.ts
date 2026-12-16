@@ -30,6 +30,36 @@ const featureWith = (answers: Record<string, (request: Record<string, unknown>) 
 }
 
 describe("telegramDiscovery", () => {
+  it("reads a group's pinned message id and that one message, without joining", async () => {
+    const { feature, asked } = featureWith({
+      "channels.getFullChannel": () => ({
+        _: "messages.chatFull",
+        fullChat: { _: "channelFull", id: 31, about: "Rules below", pinnedMsgId: 5 },
+        chats: [rawChannel(31, { megagroup: true })],
+        users: [],
+      }),
+      "channels.getMessages": (request) => ({
+        _: "messages.channelMessages",
+        messages:
+          (request.id as { id: number }[])[0]?.id === 5
+            ? [{ _: "message", id: 5, message: "No ads here" }]
+            : [{ _: "messageEmpty", id: 6 }],
+        chats: [],
+        users: [],
+      }),
+    })
+    const discovery = telegramDiscovery(feature)
+    expect(await discovery.fullChannel("-1000000000031")).toMatchObject({ about: "Rules below", pinnedId: 5 })
+    expect(await discovery.messageText("-1000000000031", 5)).toBe("No ads here")
+    expect(await discovery.messageText("-1000000000031", 6)).toBeUndefined()
+    expect(asked.map((one) => one._)).toEqual([
+      "channels.getFullChannel",
+      "channels.getMessages",
+      "channels.getMessages",
+    ])
+    expect(asked[1]).toMatchObject({ channel: { channelId: 31 }, id: [{ _: "inputMessageID", id: 5 }] })
+  })
+
   it("maps a directory search to public chats, and reuses the access hash it was handed", async () => {
     const { feature, asked } = featureWith({
       "contacts.search": () => ({

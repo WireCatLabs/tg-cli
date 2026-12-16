@@ -73,7 +73,51 @@ ranked as usual. In your own chats, a `t.me/<name>` link or a forward counts as 
 Your chats forward and link channels for many reasons. A channel found only there, whose title,
 username, description and kept posts do not have the topic's words, is listed after every chat that
 has them, with `off_topic: true` and a line in `why` that says so. A preview of it does not change
-this. Names that may be people still come last.
+this, but meaning does: a chat whose title, description and posts are near the topic in meaning
+([Chats by meaning](#chats-by-meaning)) is not off the topic. Names that may be people still come last.
+
+## Chats by meaning
+
+When the e5-small model is downloaded (`tg personal models download e5-small`), `discover chats` also
+ranks the chats by what they are about, on your computer. A chat's profile is its title, its
+description and its 5 newest kept posts; a text posted in more than one chat (an ad pasted around) is
+left out of it. A name with no title known has no profile. The order by words and sources and the
+order by meaning are joined by reciprocal rank fusion, as for posts ([Ranking by meaning](#ranking-by-meaning)):
+`score` is then the joined score and `similarity` the cosine of the profile to the nearest term.
+
+A chat that none of the sources ranked is listed too when its profile is among the 30 nearest and
+its cosine is at least 0.85, with "near in meaning to the topic" in `why`. Names that may be people
+and chats off the topic still come after the others, whatever their meaning.
+
+On six of the owner's topics, over 2,954 profiles, a blind judge found 102 of the 120 chats in the
+joined top 20s on the topic, against 82 by words and sources alone, and 54 of 60 in the top 10s
+against 46. Chats named in the owner's chats for other reasons left the top, and groups whose title
+uses other forms of the words came in ("Автоматизация в телеграм" for "автоматизация телеграм").
+One topic lost a chat in its top 10, and another one in its top 20.
+
+Each profile is embedded once and its vector kept in discovery.db; a profile is embedded again when
+its description or posts change. The first run embeds every chat kept so far (about 30 to 60 seconds
+for 3,000 chats on a laptop) and says so on stderr. Without the model, the chats are ranked by words
+and sources alone: `tg` says so and why, and `--json` adds a `missing` entry for `similarity`.
+
+## Can I post there
+
+Each result has `posting`, read from the chat's own rules, and `posting_rule`, the words that
+decided it and where they were found:
+
+- `restricted`: the description or the pinned message forbids ads or self-promotion ("реклама
+  запрещена", "без рекламы", "бан за рекламу", "no promo"), or sells them ("реклама только через
+  админа", "по вопросам рекламы", a price list). A channel is always `restricted`: only its admins post.
+- `allowed`: the rules say so outright ("самопиар разрешен", "пиар по пятницам", "self-promo is welcome").
+- `unknown`: the rules say neither. Silence is not permission.
+
+A rule against ads outweighs one that allows something. The words are matched as written, in Russian
+and English; read the rules yourself before you post.
+
+The pinned message is read only for groups among the best candidates that `discover chats` asks
+Telegram about (`--max-chats`): one more paced call each, counted in the daily cap. It is read
+without joining. A group's preview page on t.me has no pinned message, so other groups are judged by
+their description alone, and most are `unknown`.
 
 ## Reading the results
 
@@ -81,12 +125,13 @@ this. Names that may be people still come last.
   1. https://t.me/ux_designers_es  group  1200 members  Дизайнеры Испании
      why: title has "дизайнер", "designer"; Telegram's search finds it for "дизайнер"
      found by: contacts_search, web_preview
+     posting: unknown
 ```
 
-`--json` adds the score, the description, the language guess (Cyrillic or Latin), when the chat was
-first and last seen, and the `read` and `join` commands. Results come in pages: `--limit` and
-`--page`, with a `# more:` line when there are more. Page 2 and later rank what is kept and ask
-nobody.
+`--json` adds the score, `similarity`, `posting_rule`, the description, the language guess (Cyrillic
+or Latin), when the chat was first and last seen, and the `read` and `join` commands. Results come
+in pages: `--limit` and `--page`, with a `# more:` line when there are more. Page 2 and later rank
+what is kept and ask nobody.
 
 The score adds up, in this order of weight: the topic's words in the title or username, in the
 description, in the kept posts; Telegram's search finding it; your chats naming it; being recommended
@@ -136,7 +181,7 @@ the posts are ranked by words alone: `tg` says so and why on stderr, and `--json
 entry for `similarity`. A post found by its words keeps its `similarity`, and `why` says it is near
 in meaning only when the cosine is at least 0.8.
 
-`discover chats` ranks by words only.
+`discover chats` ranks the chats by meaning as well ([Chats by meaning](#chats-by-meaning)).
 
 `--online` also asks Telegram's search over all public channels' posts, on page 1 only. It needs
 Telegram Premium; without it, `tg` says so and answers from the kept posts. Telegram gives a few
@@ -206,5 +251,6 @@ the results found so far are shown, with a line that says when to try again. The
 - It does not join, read history through your account, or send anything.
 - It does not crawl all of Telegram or use a paid catalogue.
 - It does not translate the topic. Add the words in other languages with `--also`.
-- It does not search by meaning. A chat whose title and posts use other words is found only through
-  your own chats or a recommendation.
+- It does not ask Telegram by meaning. Meaning ranks what the sources found; a chat no source found
+  stays unknown.
+- It does not join a chat to read its rules.
