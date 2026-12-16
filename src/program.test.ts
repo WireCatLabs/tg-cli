@@ -616,24 +616,32 @@ describe("app credentials out of reach", () => {
     expect(asked[1]).not.toHaveProperty("catchUp")
   })
 
-  it("**serve and a timer's run treat an unreachable keyring as temporary**, so they retry; a missing login is never restarted", async () => {
+  it("**serve waits for an unreachable keyring and a timer's run retries**; a missing login is never restarted", async () => {
     const env = { ...process.env, WCTG_API_ID: undefined, WCTG_API_HASH: undefined }
     const sessions = join(pathsFor().state, "sessions")
     mkdirSync(sessions, { recursive: true })
     writeFileSync(join(sessions, "locked.session"), "")
     rememberAccount(TG, "locked", "1", process.env)
 
-    const locked = await tg(["locked", "serve"], { env })
+    // Stopped as it starts its first wait, so the test does not race serve's start.
+    const stop = new AbortController()
+    const keyringBackoff = () => {
+      stop.abort()
+      return 5
+    }
+    const locked = await tg(["locked", "serve", "--json"], { env, signal: stop.signal, keyringBackoff })
     const never = await tg(["never", "serve"], { env })
     const scheduled = await tg(["locked", "chats", "list", "--json"], { env: { ...env, WCTG_SCHEDULED: "full-sync" } })
 
-    expect(locked.code).toBe(12)
+    // It stayed up until stopped, and said once that it waits for the keyring.
+    expect(locked.code).toBe(0)
+    const waiting = locked.stderr.filter((line) => line.includes('"code":"keyring_waiting"'))
+    expect(waiting).toHaveLength(1)
     expect(JSON.parse(scheduled.stderr.at(-1) ?? "{}").error).toMatchObject({
       code: "provider_unavailable",
       reason: "credentials.unreachable",
     })
-    expect(NO_RESTART_ON).not.toContain(locked.code)
-    expect(locked.stderr.join("\n")).toContain("XDG_RUNTIME_DIR")
+    expect(scheduled.stderr.join("\n")).toContain("XDG_RUNTIME_DIR")
     expect(never.code).toBe(6)
     expect(NO_RESTART_ON).toContain(never.code)
   })
