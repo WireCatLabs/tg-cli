@@ -31,20 +31,45 @@ const FORBID = anyOf(
   "недопуст*",
   "не разреш*",
   // A whole word: "бан", not "банк"; "кик", not "кикстартер".
-  `(?:за)?бан(?:им|ят|ю)?${WORD_END}`,
+  `бан(?:им|ят|ю|а|ом)?${WORD_END}`,
+  "забан*",
   `кик(?:аем)?${WORD_END}`,
   "удаля*",
   "удалени*",
 )
-const PERMIT = anyOf("разреш*", "можно", "бесплатн*", "приветству*")
+/** Allowed only on a condition someone else controls: read as no, as the safer side. */
+const ONLY_IF = anyOf(
+  "только с разрешения",
+  "с разрешения",
+  "по согласованию",
+  "после согласования",
+  "платно",
+  "за плату",
+  "не приветству*",
+)
+/** "разрешен", not "разрешения"; "можно", not "можно ли". */
+const PERMIT = anyOf(`разрешен(?:а|о|ы)?${WORD_END}`, "разрешается", "можно(?!\\s+ли)", "приветству*")
+/** What a stranger would do with a post of their own, not talk about ads in general. */
+const POST = anyOf("рекламировать*", "пиарить*", "публиковать*", "размещать*", "постить*", "рассказ* о себе")
 const NEAR = "[^.!?\\n]{0,40}?"
 const NOT = "(?<!не )"
 const EN_PROMO = anyOf("ads", "advertising", "promotion", "self[- ]?promo*")
-const DAYS = anyOf("понедельник*", "вторник*", "сред*", "четверг*", "пятниц*", "суббот*", "воскресень*", "выходн*")
+const DAYS = anyOf(
+  "понедельник*",
+  "вторник*",
+  `сред(?:а|у|ам)${WORD_END}`,
+  "четверг*",
+  "пятниц*",
+  "суббот*",
+  "воскресень*",
+  "выходн*",
+)
 
 const RESTRICTED: RegExp[] = [
   phrase(`${PROMO}${NEAR}${NOT}${FORBID}`),
   phrase(`${FORBID}${NEAR}${PROMO}`),
+  // "платно" as a word: "бесплатно" says nothing about who may post.
+  phrase(`${PROMO}${NEAR}(?<!\\p{L})${ONLY_IF}`),
   phrase(`без ${anyOf("рекламы", "самопиара", "пиара", "саморекламы")}`),
   phrase(
     `реклам\\p{L}*${NEAR}${anyOf("через", "у", "пишите", "писать", "обращаться к", "[:—–-]")}\\s*` +
@@ -60,9 +85,7 @@ const RESTRICTED: RegExp[] = [
 
 const ALLOWED: RegExp[] = [
   phrase(`${anyOf(PROMO, "вакансии", "объявлени*")}${NEAR}${NOT}${PERMIT}`),
-  phrase(
-    `${NOT}${anyOf("можно", "разрешено", "разрешается")}${NEAR}${anyOf(PROMO, "публиковать вакансии", "рассказ* о себе")}`,
-  ),
+  phrase(`${NOT}${PERMIT}\\s+(?:\\p{L}+\\s+)?${POST}`),
   phrase(`${anyOf("самопиар*", "пиар*", "реклам*")}\\s+${anyOf("по", "в", "только по", "только в")}\\s+${DAYS}`),
   phrase(`${EN_PROMO}(?: is| are)? ${anyOf("allowed", "welcome", "ok", "permitted")}`),
   phrase("free posting"),

@@ -280,6 +280,22 @@ describe("tg <profile> discover chats", () => {
     expect(found.items.every((item: { similarity: unknown }) => item.similarity === null)).toBe(true)
   })
 
+  it("a pinned message it may not read leaves the rules unknown and the group listed", async () => {
+    const { calls, answer, sync } = setUp()
+    await sync()
+    const telegram = fakeTelegram(calls, {
+      fullChannel: async (id) => (id === UX_GROUP.telegramId ? { about: "Дизайнеры в Испании", pinnedId: 7 } : {}),
+      messageText: async () => {
+        throw new CliError("not_found", "the message is gone")
+      },
+    })
+    const found = await answer(["default", "discover", "chats", "дизайнер", "--also", "designer"], telegram)
+    expect(calls.messageText).toBe(1)
+    const ux = found.items.find((item: { username: string }) => item.username === "ux_designers_es")
+    expect(ux).toMatchObject({ description: "Дизайнеры в Испании", posting: "unknown", posting_rule: null })
+    expect(found.stderr).not.toMatch(/skipped @ux_designers_es/)
+  })
+
   it("ranks chats by meaning too when the model opens, and embeds each chat once", async () => {
     // A stand-in model: what speaks of design is near, everything else far.
     const near: OpenPostEmbedder = async () => ({

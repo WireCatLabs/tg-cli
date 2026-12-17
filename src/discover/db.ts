@@ -27,8 +27,8 @@ export interface ChatFacts {
   kind?: ChatKind
   title?: string
   description?: string
-  /** A group's pinned message, read for its posting rules. */
-  pinned?: string
+  /** A group's pinned message, read for its posting rules; `null` when it has none any more. */
+  pinned?: string | null
   members?: number
   joined?: boolean
   /** Telegram says the account left it. */

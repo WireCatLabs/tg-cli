@@ -294,7 +294,7 @@ const chatsSubcommand = (discover: Command) =>
                     (item) =>
                       `${String(item.rank).padStart(3)}. ${item.link ?? item.telegram_id ?? ""}  ${item.kind}` +
                       `${item.members === null ? "" : `  ${item.members} members`}  ${item.title ?? ""}\n` +
-                      `     why: ${item.why.join("; ")}\n     found by: ${item.sources.join(", ") || "links"}` +
+                      `     why: ${item.why.join("; ")}\n     found by: ${item.sources.join(", ") || (item.why.every((why) => why.startsWith("near in meaning")) ? "meaning" : "links")}` +
                       (item.kind === "channel"
                         ? ""
                         : `\n     posting: ${item.posting}${item.posting_rule ? ` (${item.posting_rule})` : ""}`),

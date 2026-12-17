@@ -34,8 +34,29 @@ describe("whether a stranger may post in a chat", () => {
     expect(group(null)).toEqual({ posting: "unknown", rule: null })
   })
 
+  it.each([
+    ["Пиар только с разрешения админа", "Пиар только с разрешения"],
+    ["Реклама только с разрешения администрации", "Реклама только с разрешения"],
+    ["Рекламу можно только платно", "Рекламу можно только платно"],
+    ["Реклама не приветствуется", "Реклама не приветству"],
+    ["Рекламщики будут забанены", "Рекламщики будут забанены"],
+  ])("%s is allowed only on someone else's say, so restricted", (description, phrase) => {
+    expect(group(description).posting).toBe("restricted")
+    expect(group(description).rule).toMatch(new RegExp(`^«${phrase}`))
+  })
+
+  it.each([
+    "Можно ли размещать рекламу? Нет.",
+    "Тут можно обсуждать рекламу",
+    "Самопиар бесплатно не размещаем",
+    "Объявления бесплатно не публикуем",
+    "Обсуждаем рекламу в среде стартапов",
+  ])("%s gives no permission", (description) => {
+    expect(group(description)).toEqual({ posting: "unknown", rule: null })
+  })
+
   it("does not read a word inside another word or a rule that is lifted", () => {
-    expect(group("Новости банков и финансов. Реклама банка — в закрепе").posting).not.toBe("allowed")
+    expect(group("Новости банков и финансов. Реклама банка — в закрепе").posting).toBe("unknown")
     expect(group("Реклама не запрещена").posting).toBe("unknown")
     expect(group("Обсуждаем рекламные кампании и таргет").posting).toBe("unknown")
   })

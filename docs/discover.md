@@ -89,11 +89,8 @@ A chat that none of the sources ranked is listed too when its profile is among t
 its cosine is at least 0.85, with "near in meaning to the topic" in `why`. Names that may be people
 and chats off the topic still come after the others, whatever their meaning.
 
-On six of the owner's topics, over 2,954 profiles, a blind judge found 102 of the 120 chats in the
-joined top 20s on the topic, against 82 by words and sources alone, and 54 of 60 in the top 10s
-against 46. Chats named in the owner's chats for other reasons left the top, and groups whose title
-uses other forms of the words came in ("Автоматизация в телеграм" for "автоматизация телеграм").
-One topic lost a chat in its top 10, and another one in its top 20.
+Joined this way, chats your chats name for other reasons leave the top, and groups whose title uses
+other forms of the words come in ("Автоматизация в телеграм" for "автоматизация телеграм").
 
 Each profile is embedded once and its vector kept in discovery.db; a profile is embedded again when
 its description or posts change. The first run embeds every chat kept so far (about 30 to 60 seconds

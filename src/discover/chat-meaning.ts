@@ -33,7 +33,9 @@ export const chatProfiles = (db: DiscoveryDb): Embeddable[] => {
   const chatsOf = new Map<string, Set<number>>()
   for (const row of posts) {
     const key = textKey(String(row.text))
-    chatsOf.set(key, new Set([...(chatsOf.get(key) ?? []), Number(row.chat_id)]))
+    const chats = chatsOf.get(key) ?? new Set<number>()
+    chats.add(Number(row.chat_id))
+    chatsOf.set(key, chats)
   }
   const newest = new Map<number, string[]>()
   for (const row of posts) {
