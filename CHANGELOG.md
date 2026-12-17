@@ -3,6 +3,18 @@
 Notable changes to `@wirecat/tg-cli`. One section per version, newest first; versions follow
 [semantic versioning](https://semver.org), so before `1.0.0` the command interface may still change.
 
+## Unreleased
+
+### Added
+
+- **`discover chats` ranks chats by meaning as well as by words, and says whether a group lets strangers post.** With
+  the e5-small model downloaded, each chat's title, description and newest posts are compared with the topic by
+  meaning, so a group that names the topic in other words is found and chats your own chats mention for other reasons
+  drop down. On six of the owner's topics the chats on topic in the first 20 went from 82 to 102 of 120, and off-topic
+  ones from 38 to 18. Each result has `posting` (`allowed`, `restricted` or `unknown`) and `posting_rule`, read from
+  the description and, for the best groups, from the pinned message, without joining. Without the model the ranking
+  is by words alone, and `tg` says so on stderr and in `missing`.
+
 ## 0.149.10 — 17.12.2026
 
 ### Added
@@ -13,13 +25,6 @@ Notable changes to `@wirecat/tg-cli`. One section per version, newest first; ver
   `--new` run listed, a repost of the same text included, for a scheduled daily list. `run --online` also asks
   Telegram's post search, free searches only and never Stars, for at most `--max-searches` topics a run, the ones asked
   longest ago first, `--max-pages` pages each, and stops asking at the first search the quota does not cover.
-- **`discover chats` ranks chats by meaning as well as by words, and says whether a group lets strangers post.** With
-  the e5-small model downloaded, each chat's title, description and newest posts are compared with the topic by
-  meaning, so a group that names the topic in other words is found and chats your own chats mention for other reasons
-  drop down. On six of the owner's topics the chats on topic in the first 20 went from 82 to 102 of 120, and off-topic
-  ones from 38 to 18. Each result has `posting` (`allowed`, `restricted` or `unknown`) and `posting_rule`, read from
-  the description and, for the best groups, from the pinned message, without joining. Without the model the ranking
-  is by words alone, and `tg` says so on stderr and in `missing`.
 
 ## 0.149.9 — 17.12.2026
 
