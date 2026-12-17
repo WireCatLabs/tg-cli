@@ -3625,6 +3625,58 @@
     },
     {
       "path": [
+        "discover",
+        "searches",
+        "create"
+      ],
+      "summary": "save a discover topic under a name, without running it",
+      "effects": {
+        "remote": "none",
+        "local": "write"
+      },
+      "entity": "saved_discover_search"
+    },
+    {
+      "path": [
+        "discover",
+        "searches",
+        "list"
+      ],
+      "summary": "the saved discover searches, by name, with when each last ran and asked Telegram",
+      "effects": {
+        "remote": "none",
+        "local": "read"
+      },
+      "entity": "saved_discover_search"
+    },
+    {
+      "path": [
+        "discover",
+        "searches",
+        "delete"
+      ],
+      "summary": "delete a saved discover search; the posts it reported stay reported",
+      "effects": {
+        "remote": "none",
+        "local": "write"
+      },
+      "entity": "saved_discover_search"
+    },
+    {
+      "path": [
+        "discover",
+        "searches",
+        "run"
+      ],
+      "summary": "run the saved discover searches, or one; --new lists each post once",
+      "effects": {
+        "remote": "read",
+        "local": "write"
+      },
+      "entity": "discovered_post"
+    },
+    {
+      "path": [
         "flood",
         "clear"
       ],

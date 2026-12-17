@@ -23,6 +23,7 @@ Words this page uses:
 | Rank again what was already found, asking nobody | `tg personal discover chats "дизайнер" --offline` |
 | Find posts about a topic in the channels found | `tg personal discover messages "ищу дизайнера"` |
 | Also ask Telegram's search over all public posts | `tg personal discover messages "need a designer" --online` |
+| Save a topic and see only new posts each day | `tg personal discover searches run --new --online` ([saved searches](#saved-searches-and-a-daily-list)) |
 | Read a candidate's recent history | the `read` command in the result, such as `tg personal messages sync --last 100 @name` |
 | Join a candidate | the `join` command in the result, such as `tg personal chats join https://t.me/name` |
 
@@ -152,6 +153,37 @@ does not say whether a next page must carry the price again.
 
 If t.me answers a preview with an error, that one chat is skipped. If t.me asks to slow down or
 redirects elsewhere, the previews stop for this run, and Telegram's own steps go on.
+
+## Saved searches and a daily list
+
+Posts about a need age in days. To see each morning only what is new, save the topics once and run
+them together:
+
+```sh
+tg personal discover searches create need-designer "ищу дизайнера" --also "need a designer"
+tg personal discover searches list
+tg personal discover searches run --new --online
+tg personal discover searches delete need-designer
+```
+
+`discover searches run` ranks the kept posts for each saved topic, as `discover messages` does, and
+lists at most `--limit` (10) posts a search, only those posted since `--since-time` (`7d` by default;
+an ISO 8601 time, or `36h`, `7d` ago). A post two searches find is listed once, with both names in
+`searches`. Name one saved search to run only that one.
+
+`--new` lists only posts that no earlier `--new` run listed, and records the ones it lists. The same
+text posted in another chat counts as listed too, so a reposted ad comes once. Texts shorter than 20
+characters count only for their own post. This is the flag for a scheduled run. Without `--new`
+every match is listed, and `new` is true for a post no earlier `--new` run listed. Listed posts are
+remembered for 180 days, per account, in discovery.db.
+
+`--online` also asks Telegram's post search, free searches only: a run never spends Stars. It asks for
+at most `--max-searches` (5) saved searches a run, the ones asked longest ago first, so with about ten
+free searches a day the topics take turns. A search saved again with `--replace` keeps its place in
+that order. Each search reads `--max-pages` pages of 50 posts (1, at most 3), and each page is one
+call. The run stops asking when the free searches run out before every search had its turn, or when
+Telegram asks to wait, and says so in `missing`. The kept posts still answer. A later page that fails
+costs only that search's later pages, with a line on stderr.
 
 ## Pace and waits
 

@@ -43,6 +43,20 @@
   },
   {
     "rule": "option-role",
+    "target": "discover searches create --also",
+    "reason": "The same extra search words as discover messages --also, saved with the topic.",
+    "owner": "@WireCatLabs",
+    "review_after": "2027-06-14"
+  },
+  {
+    "rule": "option-role",
+    "target": "discover searches run --max-searches",
+    "reason": "A count of Telegram's post searches a run may use from a free quota of about ten a day; --max-cost is in US dollars and no vocabulary flag counts searches.",
+    "owner": "@WireCatLabs",
+    "review_after": "2027-06-14"
+  },
+  {
+    "rule": "option-role",
     "target": "discover messages --allow-stars",
     "reason": "A spending ceiling in Telegram Stars, named by the owner; --max-cost is in US dollars, and Stars must never be spent without this exact flag.",
     "owner": "@WireCatLabs",
