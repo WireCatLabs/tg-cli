@@ -285,6 +285,7 @@ packages:
   '@wirecat/cli-core@0.19.3':
     resolution: {integrity: sha512-epRpcP5RZ8d6mBCAjx61Kee+quzpiOaANZZtydvuPu0R6f4gG5i7JsaJ6R4D2Czwy4CRQjmeJpGA7CDD+6n8BQ==}
     engines: {node: '>=22'}
+    deprecated: Old releases from when this name held the framework now published as @wirecat/cli-base. Use @wirecat/cli-base, or @wirecat/cli-core 0.262.0 or newer.
     hasBin: true
     peerDependencies:
       commander: '>=15'
@@ -294,9 +295,11 @@ packages:
 
   '@wirecat/cli-messaging-onnx@1.0.0':
     resolution: {integrity: sha512-U8x0jee2htq5VaWLFeyfmV+Eq3Lv5KTKIZMjyZLnZdA56OYSYwomFAT3usHN3MlA3qCqm6v0Vn77W0OfQg/OGA==}
+    deprecated: Renamed to @wirecat/cli-core-onnx
 
   '@wirecat/cli-messaging-sqlite@1.0.0':
     resolution: {integrity: sha512-xdPRDx6p8189iHUikaauadrOUro1LCxkQzwP3jV8fJpA1I6NUoVNmeE3sKVtIkSiT/6XmAPEGov4AgSCuqy6wg==}
+    deprecated: Renamed to @wirecat/cli-core-sqlite
 
   '@wirecat/cli-messaging@0.217.1':
     resolution: {integrity: sha512-RquJDZhh4jWXQPYmxFCIt1JgKW+A7yHuRbUdMclknOxLeMYI3mLlwnce5W99hQBvPxsD/66TdD7pysot3Ebp5w==}
@@ -320,6 +323,7 @@ packages:
   '@wirecat/cli-tasks@0.2.1':
     resolution: {integrity: sha512-og9li309jbYkddyNX7joec/8CfFWsz2tjz6iSlDAyZn26Qb1OlIbHfNgz+au+ttjybf/2n9mYRgKLAafRNd03g==}
     engines: {node: '>=22'}
+    deprecated: 'Moved to @wirecat/cli-messaging: import @wirecat/cli-messaging/tasks instead'
 
   '@wirecat/tg-cli@0.44.1':
     resolution: {integrity: sha512-HcHsoJfnMwp4DjN+2WZA1Q5qWo5vfyhqfI7lQ2ZPq8Vo9rMQf6LUxQzK2Wo82arE36wLGlSiDqZQgjezMEZKpQ==}
@@ -643,8 +647,8 @@ packages:
   safer-buffer@2.1.2:
     resolution: {integrity: sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==}
 
-  semver@7.8.5:
-    resolution: {integrity: sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA==}
+  semver@7.8.6:
+    resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
     engines: {node: '>=10'}
     hasBin: true
 
@@ -1296,7 +1300,7 @@ snapshots:
 
   node-abi@3.98.0:
     dependencies:
-      semver: 7.8.5
+      semver: 7.8.6
 
   ogg-opus-decoder@1.7.5:
     dependencies:
@@ -1411,7 +1415,7 @@ snapshots:
 
   safer-buffer@2.1.2: {}
 
-  semver@7.8.5: {}
+  semver@7.8.6: {}
 
   setimmediate@1.0.5:
     optional: true
