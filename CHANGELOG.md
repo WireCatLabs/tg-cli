@@ -3,7 +3,7 @@
 Notable changes to `@wirecat/tg-cli`. One section per version, newest first; versions follow
 [semantic versioning](https://semver.org), so before `1.0.0` the command interface may still change.
 
-## Unreleased
+## 0.149.11 — 17.12.2026
 
 ### Added
 
@@ -14,6 +14,25 @@ Notable changes to `@wirecat/tg-cli`. One section per version, newest first; ver
   ones from 38 to 18. Each result has `posting` (`allowed`, `restricted` or `unknown`) and `posting_rule`, read from
   the description and, for the best groups, from the pinned message, without joining. Without the model the ranking
   is by words alone, and `tg` says so on stderr and in `missing`.
+- **`discover chats` ranks chats by what they are about as well as by words.** With the e5-small model downloaded, a
+  profile of each chat (title, description, its 5 newest kept posts, minus ads pasted into other chats) is embedded on
+  this computer, and the order by words and sources is joined with the order by meaning (reciprocal rank fusion, as
+  `discover messages`). A chat near the topic is listed even when its words differ, and a chat the owner's chats name
+  for other reasons drops out of the top. Each result has `similarity`, and `score` is then the joined score. Without
+  the model the chats are ranked as before, and `tg` says so on stderr and in `missing`.
+- **Each `discover chats` result says whether a stranger may post there.** `posting` is `restricted` when the chat's
+  description or pinned message forbids ads or self-promotion or sells them through an admin, `allowed` only when the
+  rules say so outright, and `unknown` otherwise. `posting_rule` quotes the words. A channel is `restricted`. The
+  pinned message of a group among the best candidates is read with one more paced call, without joining.
+
+### Fixed
+
+- **`tg serve` ends at once, saying why, when it starts with no session bus.** Run from cron or ssh with no
+  `DBUS_SESSION_BUS_ADDRESS` and no `$XDG_RUNTIME_DIR/bus`, or with the bus `disabled:`, it waited forever for a
+  keyring no unlock could reach and said to log in to the desktop. Now it ends with `serve.no-session-bus` and names
+  the missing variable (cli-core 3.22.9).
+- **A serve waiting for the keyring keeps one failed run, not one per look.** Each look wrote a failed-run record, up
+  to 288 a day at the 5-minute cap (cli-core 3.22.9).
 
 ## 0.149.10 — 17.12.2026
 
