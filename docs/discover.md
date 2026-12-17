@@ -172,15 +172,18 @@ an ISO 8601 time, or `36h`, `7d` ago). A post two searches find is listed once, 
 `searches`. Name one saved search to run only that one.
 
 `--new` lists only posts that no earlier `--new` run listed, and records the ones it lists. The same
-text posted in another chat counts as listed too, so a reposted ad comes once. This is the flag for a
-scheduled run. Without `--new` every match is listed, and `new` says whether a `--new` run listed it
-before. Listed posts are remembered for 180 days, per account, in discovery.db.
+text posted in another chat counts as listed too, so a reposted ad comes once. Texts shorter than 20
+characters count only for their own post. This is the flag for a scheduled run. Without `--new`
+every match is listed, and `new` is true for a post no earlier `--new` run listed. Listed posts are
+remembered for 180 days, per account, in discovery.db.
 
 `--online` also asks Telegram's post search, free searches only: a run never spends Stars. It asks for
 at most `--max-searches` (5) saved searches a run, the ones asked longest ago first, so with about ten
-free searches a day the topics take turns. Each search reads `--max-pages` pages of 50 posts (1, at
-most 3), and each page is one call. The run stops asking at the first search that the free quota does
-not cover, or when Telegram asks to wait, and says so in `missing`; the kept posts still answer.
+free searches a day the topics take turns. A search saved again with `--replace` keeps its place in
+that order. Each search reads `--max-pages` pages of 50 posts (1, at most 3), and each page is one
+call. The run stops asking when the free searches run out before every search had its turn, or when
+Telegram asks to wait, and says so in `missing`. The kept posts still answer. A later page that fails
+costs only that search's later pages, with a line on stderr.
 
 ## Pace and waits
 

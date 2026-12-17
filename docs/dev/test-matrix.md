@@ -7,7 +7,7 @@ ran it · ⛔ not tested offline, with the reason and where it is checked instea
 Measured from the test run (`coverage/argv.jsonl`), not searched for — see
 [TESTING.md](TESTING.md) for how, and for the states and failures that cut across commands.
 
-**2434 ✅ · 160 ⛔ · 0 ❌** — 552 commands, 2042 options.
+**2446 ✅ · 160 ⛔ · 0 ❌** — 556 commands, 2050 options.
 
 | Command | Option | | Note |
 |---|---|---|---|
@@ -909,6 +909,18 @@ Measured from the test run (`coverage/argv.jsonl`), not searched for — see
 | `discover messages` | `--also` | ✅ |  |
 | `discover messages` | `--online` | ✅ |  |
 | `discover messages` | `--allow-stars` | ✅ |  |
+| `discover searches create` |  | ✅ |  |
+| `discover searches create` | `--also` | ✅ |  |
+| `discover searches create` | `--replace` | ✅ |  |
+| `discover searches list` |  | ✅ |  |
+| `discover searches delete` |  | ✅ |  |
+| `discover searches run` |  | ✅ |  |
+| `discover searches run` | `--new` | ✅ |  |
+| `discover searches run` | `--online` | ✅ |  |
+| `discover searches run` | `--max-searches` | ✅ |  |
+| `discover searches run` | `--max-pages` | ✅ |  |
+| `discover searches run` | `--since-time` | ✅ |  |
+| `discover searches run` | `--limit` | ✅ |  |
 | `flood clear` |  | ✅ |  |
 | `replies add` |  | ✅ |  |
 | `replies on` |  | ✅ |  |

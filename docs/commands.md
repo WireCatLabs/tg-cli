@@ -5966,7 +5966,7 @@ tg discover searches create <name> <topic> [options]
 | Option | What it does |
 |---|---|
 | `--also <words>` | more words for the same topic, comma-separated; searched in the kept posts only. |
-| `--replace` | overwrite a saved search of the same name. |
+| `--replace` | overwrite a saved search of the same name: its topic and its --also words. |
 
 **Example:** `tg personal discover searches create need-designer "ищу дизайнера" --also "need a designer"`
 

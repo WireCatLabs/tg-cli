@@ -66,7 +66,7 @@ const createSubcommand = (searches: Command) =>
     .argument("<name>", "up to 64 letters a–z, digits and hyphens, not only digits", nameArgument)
     .argument("<topic>", "words a post would contain, as for discover messages")
     .option("--also <words>", "more words for the same topic, comma-separated; searched in the kept posts only")
-    .option("--replace", "overwrite a saved search of the same name")
+    .option("--replace", "overwrite a saved search of the same name: its topic and its --also words")
     .action(async function (this: Command, name: string, topic: string) {
       const context = forCommand(this)
       const options = this.opts<{ also?: string; replace?: boolean }>()
@@ -181,20 +181,32 @@ const runSubcommand = (searches: Command) =>
           throw new CliError("validation_error", "--online asks Telegram; it cannot run with --offline")
         const now = new Date()
         const since = sinceOf(options.sinceTime, now.getTime())
-        const live = options.online === true
+        const unknown = () =>
+          new CliError("not_found", `no discover search named "${name}" — discover searches list shows them`)
+        // Checked before connecting: a mistyped name or an empty list must not open a Telegram connection for nothing.
+        const saving = await withDiscovery(this, context, false, async (tools) => {
+          const saved = await openSearches(tools)
+          return name === undefined ? saved.list().length : saved.get(name) ? 1 : 0
+        })
+        if (saving === 0 && name !== undefined) throw unknown()
+        const live = options.online === true && saving > 0
         const answer = await withDiscovery(this, context, live, async (tools) => {
           const saved = await openSearches(tools)
           const chosen = name === undefined ? saved.inSearchOrder() : [saved.get(name)]
-          if (chosen.some((one) => one === undefined))
-            throw new CliError("not_found", `no discover search named "${name}" — discover searches list shows them`)
-          const [{ searchPostsLive, discoverPosts }, { membershipOf }, { termsOf }, { MEANING_MODEL }, { chatKeyOf }] =
-            await Promise.all([
-              import("../discover/run.js"),
-              import("../discover/own-chats.js"),
-              import("../discover/rank.js"),
-              import("../discover/meaning.js"),
-              import("../discover/searches.js"),
-            ])
+          if (chosen.some((one) => one === undefined)) throw unknown()
+          const [
+            { searchPostsLive, discoverPosts },
+            { membershipOf },
+            { termsOf, textKey },
+            { MEANING_MODEL },
+            { chatKeyOf, SAME_TEXT_MIN },
+          ] = await Promise.all([
+            import("../discover/run.js"),
+            import("../discover/own-chats.js"),
+            import("../discover/rank.js"),
+            import("../discover/meaning.js"),
+            import("../discover/searches.js"),
+          ])
           const membership = tools.store
             ? membershipOf(tools.store, tools.account)
             : { usernames: new Set<string>(), telegramIds: new Set<string>() }
@@ -214,11 +226,18 @@ const runSubcommand = (searches: Command) =>
           const reports: { search: string; report: PostSearchReport }[] = []
           let asked = 0
           let stopAsking: string | undefined
+          let quotaGone = false
           const found = new Map<string, Found>()
+          const sameText = new Map<string, Found>()
           const notes = new Set<string>()
+          if (live && !tools.telegram && chosen.length > 0)
+            stopAsking = "Telegram asked this account to wait; only the kept posts were ranked"
           try {
             for (const search of chosen as SavedSearch[]) {
-              if (tools.telegram && asked < options.maxSearches && !stopAsking) {
+              const due = tools.telegram !== undefined && asked < options.maxSearches && !stopAsking
+              // Said only when a search was still due to ask: a run that used the last free search finished its plan.
+              if (due && quotaGone) stopAsking = "today's free post searches are used up"
+              else if (due && tools.telegram) {
                 const report = await searchPostsLive(
                   tools.db,
                   tools.account,
@@ -233,9 +252,9 @@ const runSubcommand = (searches: Command) =>
                 }
                 if (report.skipped) stopAsking = report.skipped
                 else if (report.stopped) stopAsking = stoppedNote(report.stopped)
-                else if (report.pagesStopped) stopAsking = `later pages not read: ${report.pagesStopped}`
-                else if (report.quota && report.quotaAfterSearch && report.quota.remains === 0)
-                  stopAsking = "today's free post searches are used up"
+                else if (report.quota && report.quotaAfterSearch && report.quota.remains === 0) quotaGone = true
+                // A later page that failed costs that search's later pages, not the other searches.
+                if (report.pagesStopped) notes.add(`${search.name}: later pages not read: ${report.pagesStopped}`)
               }
               const ranked = await discoverPosts(tools.db, termsOf(search.topic, search.also), now, {
                 open,
@@ -252,18 +271,22 @@ const runSubcommand = (searches: Command) =>
                 const posted = post.post.postedAt === null ? Number.NaN : Date.parse(post.post.postedAt)
                 if (!(posted >= since)) continue
                 const key = `${chatKeyOf(post)}/${post.post.postId}`
-                const before = found.get(key)
+                const text = textKey(post.post.text)
+                // Two searches may keep different copies of one reposted text: the run lists it once.
+                const before = found.get(key) ?? (text.length >= SAME_TEXT_MIN ? sameText.get(text) : undefined)
                 if (before) {
                   if (!before.searches.includes(search.name)) before.searches.push(search.name)
                   continue
                 }
                 const isNew = !saved.reported(post)
                 if (options.new && !isNew) continue
-                found.set(key, { search: search.name, searches: [search.name], isNew, post })
+                const one = { search: search.name, searches: [search.name], isNew, post }
+                found.set(key, one)
+                if (text.length >= SAME_TEXT_MIN) sameText.set(text, one)
                 listed++
               }
             }
-            if (options.new) for (const one of found.values()) saved.report(one.post, one.search)
+            if (options.new) saved.report([...found.values()])
           } finally {
             if (shared) await (await shared.catch(() => undefined))?.close().catch(() => {})
           }

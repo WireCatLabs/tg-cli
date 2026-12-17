@@ -1,5 +1,9 @@
 {
   "import": "write",
   "discover chats": "write",
-  "discover messages": "write"
+  "discover messages": "write",
+  "discover searches create": "write",
+  "discover searches list": "read",
+  "discover searches delete": "write",
+  "discover searches run": "write"
 }

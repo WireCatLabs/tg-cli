@@ -38,8 +38,14 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS reported_posts_text ON reported_posts (account, text_key);
 `
 
-/** A reported post stays reported this long; a post is a lead for a week, so this outlives any `--since-time`. */
+/**
+ * A reported post stays reported this long. A post is a lead for about a week, so only a `--since-time` reaching
+ * further back than this can list a post a second time.
+ */
 export const REPORTED_KEPT_DAYS = 180
+
+/** A text this short ("+", a lone link) is many people's post, not one reposted: only its own row counts. */
+export const SAME_TEXT_MIN = 20
 
 const searchOf = (row: Record<string, unknown>): SavedSearch => ({
   name: String(row.name),
@@ -128,20 +134,31 @@ export class SavedSearches {
 
   /** Reported before, by any saved search: this post itself, or the same text posted elsewhere. */
   reported(post: RankedPost): boolean {
+    const key = textKey(post.post.text)
     const row = this.db.database
       .prepare(
-        `SELECT 1 FROM reported_posts WHERE account = ? AND ((chat = ? AND post_id = ?) OR text_key = ?) LIMIT 1`,
+        `SELECT 1 FROM reported_posts WHERE account = ? AND ((chat = ? AND post_id = ?) OR (? AND text_key = ?)) LIMIT 1`,
       )
-      .get(this.account, chatKeyOf(post), post.post.postId, textKey(post.post.text))
+      .get(this.account, chatKeyOf(post), post.post.postId, key.length >= SAME_TEXT_MIN ? 1 : 0, key)
     return row !== undefined
   }
 
-  report(post: RankedPost, search: string): void {
-    this.db.database
-      .prepare(
-        `INSERT INTO reported_posts (account, chat, post_id, text_key, search, reported_at) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT (account, chat, post_id) DO NOTHING`,
-      )
-      .run(this.account, chatKeyOf(post), post.post.postId, textKey(post.post.text), search, this.now().toISOString())
+  /** All of one run's posts or none: a run that breaks midway must not leave half its list recorded. */
+  report(posts: readonly { post: RankedPost; search: string }[]): void {
+    const insert = this.db.database.prepare(
+      `INSERT INTO reported_posts (account, chat, post_id, text_key, search, reported_at) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (account, chat, post_id) DO NOTHING`,
+    )
+    const now = this.now().toISOString()
+    this.db.database.exec("SAVEPOINT report_posts")
+    try {
+      for (const { post, search } of posts)
+        insert.run(this.account, chatKeyOf(post), post.post.postId, textKey(post.post.text), search, now)
+      this.db.database.exec("RELEASE report_posts")
+    } catch (error) {
+      this.db.database.exec("ROLLBACK TO report_posts")
+      this.db.database.exec("RELEASE report_posts")
+      throw error
+    }
   }
 }

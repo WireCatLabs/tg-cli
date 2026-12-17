@@ -189,6 +189,48 @@ describe("tg <profile> discover searches", () => {
     }
   })
 
+  it("lists one reposted text once in a run even when two searches keep different copies", async () => {
+    const { answer } = setUp()
+    const text = "Нужен агент, который читает переписку в телеграм и почту"
+    PAGES["агент переписка"] = { posts: [{ chat: BOTS, postId: 41, postedAt: hoursAgo(3), text }] }
+    PAGES["агент почта"] = { posts: [{ chat: NOTES, postId: 42, postedAt: hoursAgo(3), text }] }
+    try {
+      await answer([...searches, "create", "a-chats", "агент переписка"])
+      await answer([...searches, "create", "b-mail", "агент почта"])
+      const found = await answer([...searches, "run", "--new", "--online"])
+      const copies = found.items.filter((item: { text: string }) => item.text === text)
+      expect(copies).toHaveLength(1)
+      expect(copies[0].searches.sort()).toEqual(["a-chats", "b-mail"])
+      expect((await answer([...searches, "run", "--new"])).items).toEqual([])
+    } finally {
+      delete PAGES["агент переписка"]
+      delete PAGES["агент почта"]
+    }
+  })
+
+  it("using the last free search on the last planned search is no missing part", async () => {
+    const { calls, answer, quotaLeft } = setUp()
+    await answer([...searches, "create", "agent-tg", "claude telegram"])
+    quotaLeft(1)
+    const done = await answer([...searches, "run", "--online"])
+    expect(calls.search).toEqual(["claude telegram"])
+    expect(done.missing).toBeUndefined()
+    await answer([...searches, "create", "brain", "второй мозг"])
+    quotaLeft(1)
+    const cut = await answer([...searches, "run", "--online", "--max-searches", "2"])
+    expect(calls.search).toHaveLength(2)
+    expect(cut.missing[0].why).toMatch(/free post searches are used up/)
+  })
+
+  it("--max-pages reads later pages of a search, --limit keeps the best posts of each", async () => {
+    const { calls, answer } = setUp()
+    await answer([...searches, "create", "agent-tg", "claude telegram"])
+    await answer([...searches, "run", "--online", "--max-pages", "2"])
+    expect(calls.search).toEqual(["claude telegram", "claude telegram"])
+    const one = await answer([...searches, "run", "--limit", "1"])
+    expect(one.items).toHaveLength(1)
+  })
+
   it("--max-searches and --max-pages cap the calls; searches asked longest ago go first", async () => {
     const { calls, answer } = setUp()
     for (const [name, topic] of [
