@@ -1,16 +1,17 @@
 import { accessSync, constants, existsSync, mkdirSync } from "node:fs"
 import { CliError, indent, renderPretty } from "@wirecat/cli-base"
 import { annotate, customizeSharedCommand } from "@wirecat/cli-base/commands"
-import { installSkill, type SkillTarget } from "@wirecat/cli-base/skill"
 import {
   AGENTS,
   type Agent,
+  type AgentSkill,
   agentFor,
   asFirstWord,
   atTerminal,
   type Closeable,
   commandWords,
   environmentOf,
+  installAgentSkill,
   levelFor,
   logsInOrOut,
   printItem,
@@ -176,12 +177,14 @@ const setupCommandDefinition = () =>
           ...secretInputOf(this),
           input: context.stdin,
           signal: cancellation.signal,
+          command: "tg",
         })
-        screen.detail(agent === "none" ? "✓ no agent skill installed" : `✓ ${agent}`)
-        const targets: readonly SkillTarget[] =
-          agent === "all" ? ["claude", "agents"] : [agent === "claude" ? "claude" : "agents"]
         cancellation.signal.throwIfAborted()
-        const written = agent === "none" ? [] : installSkill(TG, SKILL, { targets, env: context.env })
+        const { written, skipped }: AgentSkill =
+          agent === "none" ? { written: [] } : installAgentSkill(TG, SKILL, agent, { env: context.env })
+        screen.detail(
+          agent === "none" ? "✓ no agent skill installed" : skipped ? `✗ ${agent}: ${skipped}` : `✓ ${agent}`,
+        )
         const commands = {
           instructions: `${command}skill show`,
           inbox: `${command}inbox --limit 5`,
@@ -189,6 +192,7 @@ const setupCommandDefinition = () =>
           history: `${command}messages sync <chat> --last 100`,
           history_status: `${command}store status`,
           ...(agent === "none" ? { skill: `${command}skill install`, mcp: `${command}mcp config` } : {}),
+          ...(skipped ? { skill: `${command}skill install --for ${agent}` } : {}),
         }
         const answer = {
           profile: context.profile,
@@ -198,7 +202,7 @@ const setupCommandDefinition = () =>
           app_keys: context.credentials.source() ?? null,
           account: { id: account.id, name: account.name, username: account.username },
           chats: { checked: chats.items.length, has_more: chats.hasMore },
-          agent: { name: agent, written },
+          agent: { name: agent, written, ...(skipped ? { skipped } : {}) },
           commands,
         }
         return answer
@@ -211,7 +215,7 @@ const setupCommandDefinition = () =>
           "Try now": commands.inbox,
           History: `${commands.history}  (choose the chat and the amount first)`,
           "Agent skill":
-            agent.name === "none"
+            agent.name === "none" || agent.skipped
               ? `skipped — install later: ${commands.skill}`
               : `installed for ${agent.name}; start a new agent session if it is not found`,
           "For an agent": commands.instructions,

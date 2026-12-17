@@ -42,7 +42,7 @@ tg personal messages list me  # Saved Messages, the latest 20
 ```
 
 Allow about five minutes for setup. Downloading older chat history is a separate step. To choose
-the agent that gets the skill, add `--agent` with `codex`, `cursor`, `claude`, `gemini` or `all`
+the agent that gets the skill, add `--agent` with `codex`, `cursor`, `claude`, `gemini`, `hermes` or `all`
 (for example `tg personal setup --agent codex`). `tg setup --help` shows the login choices and the Windows
 instructions.
 
