@@ -2,10 +2,9 @@ import { accessSync, constants, existsSync, mkdirSync } from "node:fs"
 import { CliError, indent, renderPretty } from "@wirecat/cli-base"
 import { annotate, customizeSharedCommand } from "@wirecat/cli-base/commands"
 import {
-  type Agent,
   type AgentSkill,
-  agentFor,
   asFirstWord,
+  askSetupAgent,
   atTerminal,
   type Closeable,
   commandWords,
@@ -19,6 +18,7 @@ import {
   rootOf,
   runtime,
   SETUP_AGENTS,
+  type SetupAgent,
   screenFor,
   secretInputOf,
   sharedCommandTemplate,
@@ -33,7 +33,7 @@ import { type CommandContext, type Environment, forCommand, SKILL } from "./cont
 import { KEYS_IN, startSession } from "./session.js"
 
 type Options = {
-  agent?: Agent
+  agent?: SetupAgent
   app: "auto" | "browser"
   method: "qr" | "phone"
 }
@@ -173,7 +173,7 @@ const setupCommandDefinition = () =>
         })
         screen.detail(`✓ verified, ${chatCount(chats.items.length)} read`)
         screen.step(5, "Agent")
-        const agent = await agentFor(context, options.agent, screen.indent, {
+        const agent = await askSetupAgent(context, options.agent, screen.indent, {
           ...secretInputOf(this),
           input: context.stdin,
           signal: cancellation.signal,
