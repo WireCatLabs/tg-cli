@@ -617,7 +617,13 @@ describe("app credentials out of reach", () => {
   })
 
   it("**serve waits for an unreachable keyring and a timer's run retries**; a missing login is never restarted", async () => {
-    const env = { ...process.env, WCTG_API_ID: undefined, WCTG_API_HASH: undefined }
+    // A session bus that is there, so serve waits on the keyring rather than ending for want of a bus; none is reached.
+    const env = {
+      ...process.env,
+      WCTG_API_ID: undefined,
+      WCTG_API_HASH: undefined,
+      DBUS_SESSION_BUS_ADDRESS: `unix:path=${join(pathsFor().state, "bus")}`,
+    }
     const sessions = join(pathsFor().state, "sessions")
     mkdirSync(sessions, { recursive: true })
     writeFileSync(join(sessions, "locked.session"), "")
