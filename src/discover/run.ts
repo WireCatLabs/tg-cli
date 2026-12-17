@@ -231,11 +231,24 @@ const expandOne = async (options: DiscoverChatsOptions, membership: Membership, 
     telegramId,
     ...(full.about ? { description: full.about } : {}),
     ...(full.members === undefined ? {} : { members: full.members }),
+    // A group that unpinned its rules has none to read any more.
+    ...(current.kind === "group" && full.pinnedId === undefined ? { pinned: null } : {}),
   })
   if (full.linked) {
     const linked = db.saveChat(factsOf(full.linked, membership))
     db.observe(linked.id, account, { source: "linked_chat", query: key })
     db.connect(from, linked.id, "linked_chat", account)
+  }
+  // A group's rules on ads are mostly in its pinned message: one more paced call, for groups only, and no join. Saved
+  // last, so a stop here keeps what the call before it found.
+  const pinnedId = full.pinnedId
+  if (current.kind !== "group" || pinnedId === undefined) return
+  try {
+    const pinned = await budget.call(() => telegram.messageText(telegramId, pinnedId))
+    db.saveChat({ telegramId, pinned: pinned ?? null })
+  } catch (error) {
+    // An unreadable pinned message leaves the rules as they were; it says nothing about the chat itself.
+    if (!isCliError(error) || !SKIPPED.has(error.code)) throw error
   }
 }
 

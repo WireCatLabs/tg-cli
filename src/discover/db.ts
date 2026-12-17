@@ -27,6 +27,8 @@ export interface ChatFacts {
   kind?: ChatKind
   title?: string
   description?: string
+  /** A group's pinned message, read for its posting rules; `null` when it has none any more. */
+  pinned?: string | null
   members?: number
   joined?: boolean
   /** Telegram says the account left it. */
@@ -41,6 +43,7 @@ export interface StoredChat {
   kind: ChatKind
   title: string | null
   description: string | null
+  pinned: string | null
   members: number | null
   language: string | null
   firstSeen: string
@@ -78,6 +81,9 @@ export const POSTS_KEPT_DAYS = 90
 /** A post Telegram's post search returned for a topic; it is kept by when it was found, not by when it was posted. */
 const IS_HIT = `EXISTS (SELECT 1 FROM post_hits h WHERE h.chat_id = posts.chat_id AND h.post_id = posts.post_id)`
 const AGED_BY = `CASE WHEN ${IS_HIT} THEN fetched_at ELSE coalesce(posted_at, fetched_at) END`
+
+/** Vectors of single posts, and of the profile that says what a chat is about. */
+export type VectorTable = "post_vectors" | "chat_vectors"
 
 /** Beside the message store and never inside it: the owner's messages and strangers' posts stay in separate files. */
 export const discoveryPath = (env: NodeJS.ProcessEnv): string => join(dirname(storePath(env)), "discovery.db")
@@ -144,6 +150,12 @@ const SCHEMA = `
     vector BLOB NOT NULL,
     PRIMARY KEY (model, text_hash)
   );
+  CREATE TABLE IF NOT EXISTS chat_vectors (
+    model TEXT NOT NULL,
+    text_hash TEXT NOT NULL,
+    vector BLOB NOT NULL,
+    PRIMARY KEY (model, text_hash)
+  );
   CREATE TABLE IF NOT EXISTS calls (
     account TEXT NOT NULL,
     day TEXT NOT NULL,
@@ -198,6 +210,7 @@ export const chatOf = (row: Record<string, unknown>): StoredChat => ({
   kind: String(row.kind) as ChatKind,
   title: text(row.title),
   description: text(row.description),
+  pinned: text(row.pinned),
   members: number(row.members),
   language: text(row.language),
   firstSeen: String(row.first_seen),
@@ -221,6 +234,13 @@ export class DiscoveryDb {
       const columns = database.prepare("PRAGMA table_info(observations)").all()
       if (!columns.some((column) => column.name === "via"))
         database.exec("ALTER TABLE observations ADD COLUMN via TEXT")
+      if (
+        !database
+          .prepare("PRAGMA table_info(chats)")
+          .all()
+          .some((column) => column.name === "pinned")
+      )
+        database.exec("ALTER TABLE chats ADD COLUMN pinned TEXT")
       // A chat never previewed again would keep its posts for ever; a post without a date ages by when it was read,
       // and so does one Telegram's post search returned: that search reaches years back.
       const oldest = new Date(now().getTime() - POSTS_KEPT_DAYS * 86_400_000).toISOString()
@@ -299,6 +319,7 @@ export class DiscoveryDb {
       ["invite", gone.invite, kept.invite],
       ["title", gone.title, kept.title],
       ["description", gone.description, kept.description],
+      ["pinned", gone.pinned, kept.pinned],
       ["members", gone.members, kept.members],
       ["card_fetched_at", gone.cardFetchedAt, kept.cardFetchedAt],
     ]
@@ -329,9 +350,9 @@ export class DiscoveryDb {
     if (!found) {
       const row = this.database
         .prepare(
-          `INSERT INTO chats (telegram_id, username, invite, kind, title, description, members, language, first_seen,
-             last_seen, status)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+          `INSERT INTO chats (telegram_id, username, invite, kind, title, description, pinned, members, language,
+             first_seen, last_seen, status)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
         )
         .get(
           facts.telegramId ?? null,
@@ -340,6 +361,7 @@ export class DiscoveryDb {
           facts.kind ?? "unknown",
           facts.title ?? null,
           facts.description ?? null,
+          facts.pinned ?? null,
           facts.members ?? null,
           language,
           now,
@@ -359,6 +381,7 @@ export class DiscoveryDb {
     if (facts.kind !== undefined && facts.kind !== "unknown") set("kind", facts.kind, found.kind)
     set("title", facts.title, found.title)
     set("description", facts.description, found.description)
+    set("pinned", facts.pinned, found.pinned)
     set("members", facts.members, found.members)
     if (language) set("language", language, found.language)
     if (status) set("status", status, found.status)
@@ -486,9 +509,9 @@ export class DiscoveryDb {
   }
 
   /** The kept vectors of one model, by the hash of the text they were made from. */
-  vectors(model: string): Map<string, Float32Array> {
+  vectors(model: string, table: VectorTable = "post_vectors"): Map<string, Float32Array> {
     const found = new Map<string, Float32Array>()
-    for (const row of this.database.prepare("SELECT text_hash, vector FROM post_vectors WHERE model = ?").all(model)) {
+    for (const row of this.database.prepare(`SELECT text_hash, vector FROM ${table} WHERE model = ?`).all(model)) {
       const bytes = row.vector as Uint8Array
       // A copy, aligned: the driver's buffer may start at any byte.
       found.set(String(row.text_hash), new Float32Array(new Uint8Array(bytes).buffer))
@@ -496,10 +519,8 @@ export class DiscoveryDb {
     return found
   }
 
-  saveVectors(model: string, vectors: ReadonlyMap<string, Float32Array>): void {
-    const insert = this.database.prepare(
-      "INSERT OR REPLACE INTO post_vectors (model, text_hash, vector) VALUES (?, ?, ?)",
-    )
+  saveVectors(model: string, vectors: ReadonlyMap<string, Float32Array>, table: VectorTable = "post_vectors"): void {
+    const insert = this.database.prepare(`INSERT OR REPLACE INTO ${table} (model, text_hash, vector) VALUES (?, ?, ?)`)
     this.database.exec("SAVEPOINT save_vectors")
     try {
       for (const [hash, vector] of vectors)
@@ -512,16 +533,19 @@ export class DiscoveryDb {
     }
   }
 
-  /** Vectors of texts no kept post has any more: posts age out and an edited post's text changes. */
-  forgetVectors(keep: ReadonlySet<string>): number {
+  /**
+   * Vectors of texts nothing kept has any more: posts age out, an edited post's text changes, and a chat's profile
+   * changes with its posts. Each table is kept by its own texts only.
+   */
+  forgetVectors(keep: ReadonlySet<string>, table: VectorTable = "post_vectors"): number {
     const gone = this.database
-      .prepare("SELECT DISTINCT text_hash FROM post_vectors")
+      .prepare(`SELECT DISTINCT text_hash FROM ${table}`)
       .all()
       .map((row) => String(row.text_hash))
       .filter((hash) => !keep.has(hash))
     if (gone.length === 0) return 0
     this.database
-      .prepare("DELETE FROM post_vectors WHERE text_hash IN (SELECT value FROM json_each(?))")
+      .prepare(`DELETE FROM ${table} WHERE text_hash IN (SELECT value FROM json_each(?))`)
       .run(JSON.stringify(gone))
     return gone.length
   }

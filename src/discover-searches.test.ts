@@ -37,6 +37,7 @@ const telegramWith = (calls: Calls, pages: Record<string, PostPage>, remains = 9
   resolveUsername: async () => undefined,
   recommendations: async () => [],
   fullChannel: async () => ({}),
+  messageText: async () => undefined,
   postSearchQuota: async () => {
     calls.quota++
     return remains > 0

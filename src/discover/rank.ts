@@ -9,6 +9,8 @@ export interface RankedChat {
   maybePerson: boolean
   /** Only the owner's chats name it, and nothing it says matches the topic: listed after every chat that does. */
   offTopic: boolean
+  /** The cosine of what the chat is about to the nearest term; `null` when it was not ranked by meaning. */
+  similarity?: number | null
 }
 
 export interface RankedPost {
@@ -78,11 +80,25 @@ const PREVIEW_SOURCE: Record<string, Source> = { link: "mentioned_on_preview", f
 const nameOf = (chat: StoredChat | undefined): string =>
   chat?.username ? `@${chat.username}` : (chat?.title ?? (chat?.telegramId ? `chat ${chat.telegramId}` : "a chat"))
 
+/** What a chat is about, by meaning: each chat's cosine to the topic, and which of them count as near. */
+export interface ChatMeaning {
+  cosine: ReadonlyMap<number, number>
+  floor: number
+  nearest: number
+}
+
 /**
  * Local ranking, nothing asked of Telegram: the topic's words in the title, the description and the stored posts
  * first; then Telegram's own search, the owner's chats that name it, the chats it is linked with, and a little for size.
+ * With `meaning`, that order is joined with the order by meaning (reciprocal rank fusion, as `discover messages`), and
+ * a chat near the topic is listed even when none of its words matched.
  */
-export const rankChats = (db: DiscoveryDb, account: string, terms: readonly string[]): RankedChat[] => {
+export const rankChats = (
+  db: DiscoveryDb,
+  account: string,
+  terms: readonly string[],
+  meaning?: ChatMeaning,
+): RankedChat[] => {
   const chats = db.database.prepare("SELECT * FROM chats").all().map(chatOf)
   const byId = new Map(chats.map((chat) => [chat.id, chat]))
   const scores = new Map<number, { score: number; why: string[]; text: number }>()
@@ -191,38 +207,65 @@ export const rankChats = (db: DiscoveryDb, account: string, terms: readonly stri
     )
   }
   const shown = (chat: StoredChat) => chat.status === "candidate"
-  return [...scores.entries()]
+  // Meaning's order, among the candidates it could read; only the nearest ones count as on the topic.
+  const meaningRank = new Map(
+    [...(meaning?.cosine ?? [])]
+      .filter(([id]) => byId.get(id)?.status === "candidate")
+      .sort(([idA, a], [idB, b]) => b - a || idA - idB)
+      .map(([id], index) => [id, index + 1]),
+  )
+  const near = (id: number) =>
+    meaning !== undefined &&
+    (meaning.cosine.get(id) ?? -1) >= meaning.floor &&
+    (meaningRank.get(id) ?? Infinity) <= meaning.nearest
+  const byWords = new Set(scores.keys())
+  for (const id of meaningRank.keys()) if (near(id) && !scores.has(id)) scores.set(id, { score: 0, why: [], text: 0 })
+  const tiers = (a: RankedChat, b: RankedChat) =>
+    Number(a.maybePerson) - Number(b.maybePerson) || Number(a.offTopic) - Number(b.offTopic)
+  const after = (a: RankedChat, b: RankedChat) => (b.chat.members ?? 0) - (a.chat.members ?? 0) || a.chat.id - b.chat.id
+  const ranked = [...scores.entries()]
     .flatMap(([id, entry]) => {
       const chat = byId.get(id)
       if (!chat || !shown(chat)) return []
       const size = chat.members ? Math.log10(1 + chat.members) * 0.3 : 0
       const pages = [...(namedOn.get(id) ?? [])].filter((page) => !entry.why.some((why) => why.endsWith(`@${page}`)))
       const person = maybePerson(chat)
-      const away = !person && offTopic(id, entry.text)
+      const close = near(id)
+      // A chat whose profile is near the topic in meaning is on it, though its words are not.
+      const away = !person && !close && offTopic(id, entry.text)
+      const cosine = meaning?.cosine.get(id)
       return [
         {
           chat,
-          score: Math.round((entry.score + size) * 100) / 100,
+          score: byWords.has(id) ? Math.round((entry.score + size) * 100) / 100 : 0,
           why: [
             ...entry.why,
             ...pages.map((page) => `named on the t.me page of @${page}`),
+            ...(close && cosine !== undefined ? [`near in meaning to the topic: ${cosine.toFixed(2)}`] : []),
             ...(person ? ["only an @name so far, not known to be a chat: often a person or a bot"] : []),
             ...(away ? ["only your chats name it, and its title, username, description and posts miss the topic"] : []),
           ],
           sources: [...(sources.get(id) ?? [])].sort(),
           maybePerson: person,
           offTopic: away,
+          ...(meaning ? { similarity: cosine === undefined ? null : Math.round(cosine * 10_000) / 10_000 } : {}),
         },
       ]
     })
-    .sort(
-      (a, b) =>
-        Number(a.maybePerson) - Number(b.maybePerson) ||
-        Number(a.offTopic) - Number(b.offTopic) ||
-        b.score - a.score ||
-        (b.chat.members ?? 0) - (a.chat.members ?? 0) ||
-        a.chat.id - b.chat.id,
-    )
+    .sort((a, b) => tiers(a, b) || b.score - a.score || after(a, b))
+  if (!meaning) return ranked
+  // The tiers stay first: a chat that may be a person never rises above a known chat, whatever its meaning says.
+  const wordRank = new Map(
+    ranked.filter((one) => byWords.has(one.chat.id)).map((one, index) => [one.chat.id, index + 1]),
+  )
+  const fused = (id: number) => {
+    const words = wordRank.get(id)
+    const meant = meaningRank.get(id)
+    return (words === undefined ? 0 : 1 / (RRF_K + words)) + (meant === undefined ? 0 : 1 / (RRF_K + meant))
+  }
+  return ranked
+    .map((one) => ({ ...one, score: Math.round(fused(one.chat.id) * 100_000) / 100_000 }))
+    .sort((a, b) => tiers(a, b) || b.score - a.score || after(a, b))
 }
 
 const WORD = /[\p{L}\p{N}_]+/gu

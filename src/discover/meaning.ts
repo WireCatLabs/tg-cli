@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { isCliError } from "@wirecat/cli-base"
-import type { DiscoveryDb } from "./db.js"
+import type { DiscoveryDb, VectorTable } from "./db.js"
 
 /**
  * The model that ranks kept posts by meaning. e5-small, not the store's default: with the words it found 12 different
@@ -63,6 +63,33 @@ export const nearness = async (
     .prepare("SELECT p.id, p.text FROM posts p JOIN chats c ON c.id = p.chat_id WHERE c.status = 'candidate'")
     .all()
     .map((row) => ({ id: Number(row.id), text: String(row.text), hash: textHash(String(row.text)) }))
+  return nearnessOf(db, "post_vectors", rows, terms, open, (count) =>
+    note(
+      `embedding ${count} kept post${count === 1 ? "" : "s"} with ${MEANING_MODEL} to rank them ` +
+        "by meaning; later searches reuse the vectors",
+    ),
+  )
+}
+
+/** A text to embed: its row id, and the hash its vector is kept under. */
+export interface Embeddable {
+  id: number
+  text: string
+  hash: string
+}
+
+/**
+ * Each row's cosine to the nearest of the terms, by row id. A text is embedded once and its vector kept in `table` by
+ * its hash. A model that cannot be opened or fails while embedding leaves the words alone, with the reason.
+ */
+export const nearnessOf = async (
+  db: DiscoveryDb,
+  table: VectorTable,
+  rows: readonly Embeddable[],
+  terms: readonly string[],
+  open: OpenPostEmbedder,
+  embedding: (count: number) => void,
+): Promise<Nearness> => {
   if (rows.length === 0 || terms.length === 0) return { model: MEANING_MODEL, cosine: new Map(), embedded: 0 }
   let embedder: PostEmbedder
   try {
@@ -76,15 +103,11 @@ export const nearness = async (
     }
   }
   try {
-    const kept = db.vectors(embedder.key)
+    const kept = db.vectors(embedder.key, table)
     const texts = new Map<string, string>()
     for (const row of rows) if (!kept.has(row.hash)) texts.set(row.hash, row.text)
     const missing = [...texts.entries()]
-    if (missing.length > 0)
-      note(
-        `embedding ${missing.length} kept post${missing.length === 1 ? "" : "s"} with ${MEANING_MODEL} to rank them ` +
-          "by meaning; later searches reuse the vectors",
-      )
+    if (missing.length > 0) embedding(missing.length)
     for (let start = 0; start < missing.length; start += BATCH) {
       const batch = missing.slice(start, start + BATCH)
       const vectors = await embedder.embed(
@@ -92,7 +115,7 @@ export const nearness = async (
         "passage",
       )
       const made = new Map(batch.map(([hash], index) => [hash, vectors[index] as Float32Array]))
-      db.saveVectors(embedder.key, made)
+      db.saveVectors(embedder.key, made, table)
       for (const [hash, vector] of made) kept.set(hash, vector)
     }
     const queries = await embedder.embed([...terms], "query")

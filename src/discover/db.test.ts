@@ -314,6 +314,31 @@ describe("discovery.db", () => {
     }
   })
 
+  it("adds the pinned column and the chat vectors a discovery.db from 0.149.8 lacks, and keeps its chats", async () => {
+    const path = join(mkdtempSync(join(tmpdir(), "tg-discovery-db-")), "discovery.db")
+    const old = await openCache(path)
+    old.exec(`CREATE TABLE chats (
+      id INTEGER PRIMARY KEY, telegram_id TEXT UNIQUE, username TEXT UNIQUE, invite TEXT UNIQUE,
+      kind TEXT NOT NULL DEFAULT 'unknown', title TEXT, description TEXT, members INTEGER, language TEXT,
+      first_seen TEXT NOT NULL, last_seen TEXT NOT NULL, card_fetched_at TEXT, status TEXT NOT NULL DEFAULT 'candidate')`)
+    old.exec(`INSERT INTO chats (telegram_id, username, kind, title, first_seen, last_seen)
+      VALUES ('-1007770009', 'old_group_q', 'group', 'Old group', '2026-12-01', '2026-12-01')`)
+    old.close()
+    const db = await DiscoveryDb.open(path)
+    try {
+      expect(db.chatByUsername("old_group_q")).toMatchObject({ title: "Old group", pinned: null })
+      db.saveChat({ telegramId: "-1007770009", pinned: "Без рекламы" })
+      expect(db.chatByUsername("old_group_q")?.pinned).toBe("Без рекламы")
+      db.saveChat({ telegramId: "-1007770009", pinned: null })
+      expect(db.chatByUsername("old_group_q")?.pinned).toBeNull()
+      db.saveVectors("fake:1", new Map([["hash", new Float32Array([1, 0])]]), "chat_vectors")
+      expect(db.vectors("fake:1", "chat_vectors").get("hash")).toEqual(new Float32Array([1, 0]))
+      expect(db.vectors("fake:1").size).toBe(0)
+    } finally {
+      db.close()
+    }
+  })
+
   it("counts calls per account and day", async () => {
     const db = await open()
     try {

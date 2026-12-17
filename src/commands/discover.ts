@@ -18,6 +18,7 @@ import {
 } from "@wirecat/cli-core"
 import { Command, InvalidArgumentError } from "commander"
 import { TG } from "../app.js"
+import type { Nearness } from "../discover/meaning.js"
 import type { Stopped } from "../discover/run.js"
 import { type Adapter, type CommandContext, type Environment, forCommand } from "./context.js"
 
@@ -134,6 +135,27 @@ export const withDiscovery = async <T>(
 const trimmed = (text: string | null, length: number) =>
   text === null ? null : text.length > length ? `${text.slice(0, length - 1)}…` : text
 
+/** The local model both subcommands rank by meaning with; tests hand in a stand-in. */
+const meaningModel = async (command: Command, context: CommandContext) => {
+  const { MEANING_MODEL } = await import("../discover/meaning.js")
+  return (
+    environmentOf<Environment>(command).postEmbedder ??
+    (async () => {
+      const { openMeetingEmbedder } = await import("@wirecat/cli-core")
+      return openMeetingEmbedder(MEANING_MODEL, { env: context.env })
+    })
+  )
+}
+
+/** Why the answer was ranked by words alone, and how to add meaning; `undefined` when meaning took part. */
+const wordsOnlyNote = (context: CommandContext, meaning: Nearness | undefined): string | undefined =>
+  meaning && "unavailable" in meaning
+    ? `ranked by words only: ${meaning.model} could not rank by meaning (${meaning.unavailable})` +
+      (meaning.notInstalled
+        ? `; \`${commandFor(context, `models download ${meaning.model}`)}\` adds ranking by meaning`
+        : "")
+    : undefined
+
 const chatsSubcommand = (discover: Command) =>
   runsLong(
     annotate(withPaging(discover.command("chats")), {
@@ -149,7 +171,9 @@ const chatsSubcommand = (discover: Command) =>
         "public channels and groups about a topic that this account is not in, each with why it matched and where it " +
           "was found. Sources: links, @names and forwards in your own stored chats (no request), Telegram's search " +
           "by title and username for the topic and each --also word, t.me previews of the best candidates, and " +
-          "channels Telegram recommends next to the best channels, with their discussion groups. Calls to Telegram " +
+          "channels Telegram recommends next to the best channels, with their discussion groups. Ranked by words and " +
+          "sources and, when the e5-small model is downloaded, by what each chat is about, on this computer; each " +
+          "result says whether the chat's rules let a stranger post there. Calls to Telegram " +
           "are paced by the discover_pace setting (seconds, default 3) and stop at discover_daily_cap a day (default " +
           "200) or at the first wait over a minute. Everything found is kept in discovery.db beside the store, never " +
           "in it. Joins and sends nothing; --offline and --page 2 on rank what is kept",
@@ -179,7 +203,7 @@ const chatsSubcommand = (discover: Command) =>
         const online = !context.settings.offline && page === 1
         const answer = await withDiscovery(this, context, online, async (tools) => {
           const { discoverChats } = await import("../discover/run.js")
-          const { rankChats } = await import("../discover/rank.js")
+          const { discoverChatsRanked } = await import("../discover/chat-meaning.js")
           const report = await discoverChats({
             db: tools.db,
             account: tools.account,
@@ -195,11 +219,19 @@ const chatsSubcommand = (discover: Command) =>
             now: () => new Date(),
             note: (line) => context.renderer.warn(line),
           })
-          return { report, ranked: rankChats(tools.db, tools.account, terms) }
+          const found = await discoverChatsRanked(tools.db, tools.account, terms, {
+            open: await meaningModel(this, context),
+            note: (line) => context.renderer.warn(line),
+          })
+          return { report, ...found }
         })
-        const { report, ranked } = answer
+        const { report, ranked, meaning } = answer
+        const { postingOf } = await import("../discover/posting.js")
+        const wordsOnly = wordsOnlyNote(context, meaning)
+        if (wordsOnly) context.renderer.warn(wordsOnly)
         const items = ranked.slice(offset, offset + limit).map((one, index) => {
           const { chat } = one
+          const posting = postingOf(chat)
           const link = chat.username
             ? `https://t.me/${chat.username}`
             : chat.invite
@@ -221,6 +253,9 @@ const chatsSubcommand = (discover: Command) =>
             sources: one.sources,
             maybe_person: one.maybePerson,
             off_topic: one.offTopic,
+            similarity: one.similarity ?? null,
+            posting: posting.posting,
+            posting_rule: posting.rule,
             first_seen: chat.firstSeen,
             last_seen: chat.lastSeen,
             // A bare -100… id would read as an option, so it goes after `--`.
@@ -240,6 +275,7 @@ const chatsSubcommand = (discover: Command) =>
         const missing = [
           ...(report.stopped ? [{ field: "items", why: stoppedNote(report.stopped) }] : []),
           ...(report.previewsStopped ? [{ field: "items", why: `previews stopped: ${report.previewsStopped}` }] : []),
+          ...(wordsOnly ? [{ field: "similarity", why: wordsOnly }] : []),
         ]
         renderAnswer(
           this,
@@ -258,7 +294,10 @@ const chatsSubcommand = (discover: Command) =>
                     (item) =>
                       `${String(item.rank).padStart(3)}. ${item.link ?? item.telegram_id ?? ""}  ${item.kind}` +
                       `${item.members === null ? "" : `  ${item.members} members`}  ${item.title ?? ""}\n` +
-                      `     why: ${item.why.join("; ")}\n     found by: ${item.sources.join(", ") || "links"}`,
+                      `     why: ${item.why.join("; ")}\n     found by: ${item.sources.join(", ") || (item.why.every((why) => why.startsWith("near in meaning")) ? "meaning" : "links")}` +
+                      (item.kind === "channel"
+                        ? ""
+                        : `\n     posting: ${item.posting}${item.posting_rule ? ` (${item.posting_rule})` : ""}`),
                   )
                   .join("\n")}\n`,
         )
@@ -334,27 +373,14 @@ const messagesSubcommand = (discover: Command) =>
                 membership,
               )
             : undefined
-          const { MEANING_MODEL } = await import("../discover/meaning.js")
-          const open =
-            environmentOf<Environment>(this).postEmbedder ??
-            (async () => {
-              const { openMeetingEmbedder } = await import("@wirecat/cli-core")
-              return openMeetingEmbedder(MEANING_MODEL, { env: context.env })
-            })
           const found = await discoverPosts(tools.db, terms, new Date(), {
-            open,
+            open: await meaningModel(this, context),
             note: (line) => context.renderer.warn(line),
           })
           return { search, ...found }
         })
         const { search, ranked, meaning } = answer
-        const wordsOnly =
-          meaning && "unavailable" in meaning
-            ? `ranked by words only: ${meaning.model} could not rank by meaning (${meaning.unavailable})` +
-              (meaning.notInstalled
-                ? `; \`${commandFor(context, `models download ${meaning.model}`)}\` adds ranking by meaning`
-                : "")
-            : undefined
+        const wordsOnly = wordsOnlyNote(context, meaning)
         if (wordsOnly) context.renderer.warn(wordsOnly)
         const items = ranked.slice(offset, offset + limit).map((one, index) => ({
           rank: offset + index + 1,
