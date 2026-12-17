@@ -2,7 +2,6 @@ import { accessSync, constants, existsSync, mkdirSync } from "node:fs"
 import { CliError, indent, renderPretty } from "@wirecat/cli-base"
 import { annotate, customizeSharedCommand } from "@wirecat/cli-base/commands"
 import {
-  AGENTS,
   type Agent,
   type AgentSkill,
   agentFor,
@@ -19,6 +18,7 @@ import {
   refuseCommandName,
   rootOf,
   runtime,
+  SETUP_AGENTS,
   screenFor,
   secretInputOf,
   sharedCommandTemplate,
@@ -65,7 +65,7 @@ const setupCommandDefinition = () =>
     )
     .addOption(
       new Option("--agent <agent>", "install the skill for this agent; asks at a terminal, otherwise none").choices(
-        AGENTS,
+        SETUP_AGENTS,
       ),
     )
     .addOption(
@@ -178,6 +178,7 @@ const setupCommandDefinition = () =>
           input: context.stdin,
           signal: cancellation.signal,
           command: "tg",
+          agents: SETUP_AGENTS,
         })
         cancellation.signal.throwIfAborted()
         const { written, skipped }: AgentSkill =
