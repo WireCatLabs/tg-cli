@@ -45,7 +45,7 @@ export const SHELL_OVERRIDES: Readonly<{
           description: "install the skill for this agent; asks at a terminal, otherwise none",
           takes_value: true,
           mandatory: false,
-          choices: ["none", "codex", "cursor", "claude", "gemini", "all"],
+          choices: ["none", "codex", "cursor", "claude", "gemini", "hermes", "all"],
         },
         {
           flags: "--app <how>",

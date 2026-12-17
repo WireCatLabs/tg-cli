@@ -3,9 +3,8 @@ import { dirname, join } from "node:path"
 import { Readable, Writable } from "node:stream"
 import { stripVTControlCharacters } from "node:util"
 import { brokenKeyring, CliError, captureStreams, memoryKeyring } from "@wirecat/cli-base"
-import { installSkill } from "@wirecat/cli-base/skill"
 import { itemEnvelopeSchema } from "@wirecat/cli-base/standards"
-import { PASTE_QR, plainQr } from "@wirecat/cli-core"
+import { installAgentSkill, PASTE_QR, plainQr } from "@wirecat/cli-core"
 import * as v from "valibot"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { sessionFile } from "../paths.js"
@@ -17,17 +16,17 @@ const input = vi.hoisted(() => ({ answers: [] as string[], prompts: [] as string
 const registration = vi.hoisted(() => ({ calls: 0, error: undefined as Error | undefined }))
 const browser = vi.hoisted(() => ({ urls: [] as string[] }))
 
+// The real installer writes under the owner's HOME; cli-core's own tests cover which folders each answer writes.
 vi.mock("@wirecat/cli-core", async (original) => ({
   ...(await original<typeof import("@wirecat/cli-core")>()),
   readSecret: async (prompt: string) => {
     input.prompts.push(prompt)
     return input.answers.shift() ?? ""
   },
-}))
-vi.mock("@wirecat/cli-base/skill", async (original) => ({
-  ...(await original<typeof import("@wirecat/cli-base/skill")>()),
-  installSkill: vi.fn((_app, _skill, options: { targets: string[] }) =>
-    options.targets.map((target) => join(process.env.WCTG_TEST_SANDBOX ?? "", target, "tg-cli", "SKILL.md")),
+  installAgentSkill: vi.fn((_app, _skill, agent: string) =>
+    agent === "hermes"
+      ? { written: [], skipped: "Hermes is not installed here; install Hermes first, or set HERMES_HOME" }
+      : { written: [join(process.env.WCTG_TEST_SANDBOX ?? "", agent, "tg-cli", "SKILL.md")] },
   ),
 }))
 vi.mock("../browser.js", () => ({
@@ -63,7 +62,7 @@ beforeEach(() => {
   registration.calls = 0
   registration.error = undefined
   browser.urls = []
-  vi.mocked(installSkill).mockClear()
+  vi.mocked(installAgentSkill).mockClear()
 })
 
 const withKeys = () => {
@@ -143,7 +142,7 @@ describe("setup", () => {
     expect(result.login).toHaveBeenCalledTimes(1)
     expect(result.chats).toHaveBeenCalledWith({ limit: 5, offset: 0 })
     expect(result.closed).toHaveBeenCalledTimes(2)
-    expect(installSkill).toHaveBeenCalledWith(expect.anything(), expect.any(URL), { targets: ["agents"], env })
+    expect(installAgentSkill).toHaveBeenCalledWith(expect.anything(), expect.any(URL), "codex", { env })
     const notes = result.stderr.join("\n")
     expect(notes).toContain("about 5 minutes")
     for (let step = 1; step <= 5; step++) expect(notes).toContain(`${step}/5`)
@@ -190,17 +189,27 @@ describe("setup", () => {
     expect(again.login).not.toHaveBeenCalled()
     expect(registration.calls).toBe(0)
     expect(again.closed).toHaveBeenCalledTimes(1)
-    expect(installSkill).toHaveBeenLastCalledWith(expect.anything(), expect.any(URL), { targets: ["claude"], env })
+    expect(installAgentSkill).toHaveBeenLastCalledWith(expect.anything(), expect.any(URL), "claude", { env })
   })
 
-  it.each(["cursor", "gemini", "all"])("maps %s to supported skill targets", async (agent) => {
+  it.each(["cursor", "gemini", "hermes", "all"])(
+    "installs the skill for %s through the shared installer",
+    async (agent) => {
+      existingSession()
+      const result = await execute(["setup", "--agent", agent, "--json"])
+      expect(result.code).toBe(0)
+      expect(installAgentSkill).toHaveBeenCalledWith(expect.anything(), expect.any(URL), agent, { env })
+    },
+  )
+
+  it("**finishes setup when Hermes is not installed**, saying why and how to add the skill later", async () => {
     existingSession()
-    const result = await execute(["setup", "--agent", agent, "--json"])
+    const result = await execute(["setup", "--agent", "hermes"])
     expect(result.code).toBe(0)
-    expect(installSkill).toHaveBeenCalledWith(expect.anything(), expect.any(URL), {
-      targets: agent === "all" ? ["claude", "agents"] : ["agents"],
-      env,
-    })
+    expect(result.stderr.join("\n")).toContain("✗ hermes: Hermes is not installed here")
+    expect(stripVTControlCharacters(result.stdout.join())).toContain(
+      "skipped — install later: tg default skill install --for hermes",
+    )
   })
 
   it("shows a person each step as a heading, its details and the QR code indented under it", async () => {
@@ -221,7 +230,8 @@ describe("setup", () => {
     const prompt = prompted()
     const result = await execute(["setup"], { stdin: typed(" GEMINI \n"), tty: true, stderr: prompt.stderr })
     expect(result.code).toBe(0)
-    expect(prompt.text()).toContain("Agent [codex/cursor/claude/gemini/all/none]")
+    expect(prompt.text()).toContain("A skill is the instructions your AI agent reads to use tg.")
+    expect(prompt.text()).toContain("Agent [codex/cursor/claude/gemini/hermes/all/none]")
     expect(result.stdout.join()).toContain("installed for gemini")
     expect(result.stdout.join()).toContain("tg default inbox --limit 5")
     expect(stripVTControlCharacters(result.stdout.join())).toMatch(/For an agent +tg default skill show/)
@@ -232,7 +242,7 @@ describe("setup", () => {
     const result = await execute(["setup"], { stdin: typed("\n"), tty: true })
     expect(result.code).toBe(0)
     expect(stripVTControlCharacters(result.stdout.join())).toMatch(/Agent skill +skipped/)
-    expect(installSkill).not.toHaveBeenCalled()
+    expect(installAgentSkill).not.toHaveBeenCalled()
   })
 
   it("never asks about agents in machine mode and defaults to no installation", async () => {
@@ -242,7 +252,7 @@ describe("setup", () => {
     expect(result.code).toBe(0)
     expect(input.prompts).toEqual([])
     expect(prompt.text()).not.toContain("Agent [")
-    expect(installSkill).not.toHaveBeenCalled()
+    expect(installAgentSkill).not.toHaveBeenCalled()
     expect(JSON.parse(result.stdout[0] ?? "").item.commands.mcp).toBe("tg default mcp config")
   })
 
@@ -251,7 +261,7 @@ describe("setup", () => {
     const result = await execute(["setup"], { stdin: typed("unknown\n"), tty: true })
     expect(result.code).toBe(2)
     expect(result.stdout).toEqual([])
-    expect(installSkill).not.toHaveBeenCalled()
+    expect(installAgentSkill).not.toHaveBeenCalled()
     expect(result.closed).toHaveBeenCalledTimes(1)
   })
 
@@ -262,7 +272,7 @@ describe("setup", () => {
     expect(result.stdout).toEqual([])
     expect(readFileSync(path, "utf8")).toBe("synthetic session")
     expect(result.closed).toHaveBeenCalledTimes(1)
-    expect(installSkill).not.toHaveBeenCalled()
+    expect(installAgentSkill).not.toHaveBeenCalled()
   })
 
   it("refuses a first login without a terminal before opening Telegram", async () => {
@@ -283,7 +293,7 @@ describe("setup", () => {
     expect(result.code).toBe(0)
     expect(input.prompts).toEqual([])
     expect(prompt.text()).not.toContain("Agent [")
-    expect(installSkill).not.toHaveBeenCalled()
+    expect(installAgentSkill).not.toHaveBeenCalled()
   })
 
   it.each(["--json", "--jsonl", "--no-input"])(
@@ -357,7 +367,7 @@ describe("setup", () => {
     expect(result.login).not.toHaveBeenCalled()
     expect(result.closed).toHaveBeenCalledTimes(1)
     expect(readFileSync(path, "utf8")).toBe("synthetic session")
-    expect(installSkill).not.toHaveBeenCalled()
+    expect(installAgentSkill).not.toHaveBeenCalled()
   })
 
   it("does not request new keys when an existing session has lost access to its credentials", async () => {
@@ -398,7 +408,7 @@ describe("setup", () => {
     expect(result.stdout).toEqual([])
     expect(result.stderr.join()).toMatch(/timeout|did not finish within/)
     expect(close).toHaveBeenCalled()
-    expect(installSkill).not.toHaveBeenCalled()
+    expect(installAgentSkill).not.toHaveBeenCalled()
   })
 
   it("cancels a pending agent choice on the whole-command deadline without ending stdin", async () => {
@@ -408,12 +418,12 @@ describe("setup", () => {
     stdin.on("end", ended)
     const prompt = prompted()
     const result = await execute(["setup", "--timeout", "100ms"], { stdin, tty: true, stderr: prompt.stderr })
-    expect(prompt.text()).toContain("Agent [codex/cursor/claude/gemini/all/none]")
+    expect(prompt.text()).toContain("Agent [codex/cursor/claude/gemini/hermes/all/none]")
     expect(result.code).not.toBe(0)
     expect(result.stdout).toEqual([])
     expect(result.stderr.join()).toContain("did not finish within 100ms")
     expect(ended).not.toHaveBeenCalled()
-    expect(installSkill).not.toHaveBeenCalled()
+    expect(installAgentSkill).not.toHaveBeenCalled()
   })
 
   it("closes a stalled login on timeout", async () => {
@@ -435,7 +445,7 @@ describe("setup", () => {
     expect(result.code).not.toBe(0)
     expect(result.stdout).toEqual([])
     expect(close).toHaveBeenCalled()
-    expect(installSkill).not.toHaveBeenCalled()
+    expect(installAgentSkill).not.toHaveBeenCalled()
   })
 
   it("closes the connection when login is cancelled", async () => {
@@ -453,7 +463,7 @@ describe("setup", () => {
     expect(result.code).not.toBe(0)
     expect(result.closed).toHaveBeenCalledTimes(1)
     expect(result.stdout).toEqual([])
-    expect(installSkill).not.toHaveBeenCalled()
+    expect(installAgentSkill).not.toHaveBeenCalled()
   })
 
   it.each(["account.show", "chats.list"])("respects a denied %s permission before connecting", async (permission) => {

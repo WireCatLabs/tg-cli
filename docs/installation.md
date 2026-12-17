@@ -40,7 +40,13 @@ npm install -g @wirecat/tg-cli
 bun add -g @wirecat/tg-cli
 ```
 
-tg has no install script, so there is nothing to allow. On Windows, if `tg` is not found, open a new terminal; if it is still missing, use the PowerShell installer in
+tg has no install script, so there are no build scripts to allow. pnpm 12 may still end the install with
+`Packages awaiting approval: @wirecat/tg-cli skills`: it found the skill in the package and links nothing until you
+approve it. The install has succeeded either way, and approving is optional: `tg skill install` (or the agent step of
+`tg personal setup`) installs the skill without pnpm. To let pnpm link it, run `pnpm approve -g @wirecat/tg-cli`.
+Plain `pnpm approve` asks in an interactive list, which an agent cannot answer.
+
+On Windows, if `tg` is not found, open a new terminal; if it is still missing, use the PowerShell installer in
 [Windows: one install command](#windows-one-install-command).
 
 pnpm installs only versions published at least a day ago ([`minimumReleaseAge`](https://pnpm.io/settings#minimumreleaseage)).
@@ -79,8 +85,11 @@ tg personal setup --agent codex
 tg setup --help     # examples, login choices and Windows instructions
 ```
 
-`--agent` chooses which agent gets the skill: `codex`, `cursor`, `claude`, `gemini`, `all` or
-`none`. Without `--agent`, the command asks at a terminal; `--json` and runs without a terminal
+`--agent` chooses which agent gets the skill, the instructions your AI agent reads to use `tg`. `codex`,
+`cursor` and `gemini` share `~/.agents/skills`, `claude` reads `~/.claude/skills`, and `all` writes both. `hermes`
+writes `~/.agents/skills` and adds that folder to Hermes's `skills.external_dirs`, which `all` leaves alone; with
+Hermes not installed, setup finishes without the skill and names `tg skill install --for hermes`. `none` installs
+nothing. Without `--agent`, the command asks at a terminal; `--json` and runs without a terminal
 choose `none`. Allow about five minutes for app registration, login, a check of the first five
 chats and the skill. Downloading chat history is separate and can take longer: choose a chat and
 the amount before you run the suggested `messages sync` command. Setup starts no background service.
