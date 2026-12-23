@@ -177,7 +177,8 @@ run with your own folders logs out on Telegram.
 
 To forget a profile altogether, use `tg personal account remove --keep-data` or `--delete-data`. It logs the session
 out the same way, then deletes the profile's app id and hash, its proxy password, its bots' history sessions and
-what cli-core keeps for it. `--keep-data` leaves its messages searchable in the store; `--delete-data` deletes them.
+what cli-core keeps for it. `--keep-data` leaves its messages searchable in the store; `--delete-data` deletes them, and the account's saved
+searches, reported posts and call counts in `discovery.db`. The public chats and posts `discover` found stay there.
 The bot token of a same-named bot profile stays: a bot is a separate account.
 
 ## How long a session lives

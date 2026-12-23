@@ -550,6 +550,17 @@ export class DiscoveryDb {
     return gone.length
   }
 
+  /** Every row of this account, in any table that has them; the public chats and posts it found name no account. */
+  forgetAccount(account: string): void {
+    const tables = this.database
+      .prepare(
+        `SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c
+         WHERE m.type = 'table' AND c.name = 'account'`,
+      )
+      .all()
+    for (const { name } of tables) this.database.prepare(`DELETE FROM "${String(name)}" WHERE account = ?`).run(account)
+  }
+
   /** Calls this account made today (UTC), and one more counted when `add` is set. */
   callsToday(account: string, add = 0): number {
     const day = this.#stamp().slice(0, 10)
