@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { CliError } from "@wirecat/cli-base"
 import { type AccountRemoval, checkWords } from "@wirecat/cli-core"
 import { resolveSettings } from "../app.js"
+import { DiscoveryDb, discoveryPath } from "../discover/db.js"
 import { APP, isolated, pathsFor, sessionFile, usesOwnersSession } from "../paths.js"
 import type { Check } from "../telegram/adapter.js"
 import { apiCredentials } from "../telegram/credentials.js"
@@ -11,7 +12,8 @@ import { resolveProxy } from "../telegram/proxy.js"
 const SUFFIXES = ["", "-wal", "-shm"]
 
 /** Telegram already ended this login: there is nothing left to log out of. */
-const alreadyEnded = (error: unknown) => error instanceof CliError && error.details?.reason === "login.revoked"
+export const alreadyEnded = (error: unknown) =>
+  error instanceof CliError && ["login.revoked", "login.duplicated"].includes(String(error.details?.reason))
 
 const logOut = async (profile: string, sessionPath: string, context: Parameters<AccountRemoval["signOut"]>[1]) => {
   const { env, keyring } = context
@@ -52,6 +54,19 @@ export const TELEGRAM_REMOVAL: AccountRemoval = {
       accounts: [`${profile}:api`, `proxy:profile:${profile}`],
     },
   ],
+  sharedData: ({ account }, { env }) => {
+    const path = discoveryPath(env)
+    if (!existsSync(path)) return []
+    const forget = async () => {
+      const found = await DiscoveryDb.open(path)
+      try {
+        found.forgetAccount(account)
+      } finally {
+        found.close()
+      }
+    }
+    return [{ path, forget }]
+  },
   stateFiles: (profile, { env }) =>
     usesOwnersSession(profile, env) ? [] : [join(pathsFor(env).state, "bots", profile)],
 }

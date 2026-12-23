@@ -43,8 +43,11 @@ export class TelegramBotTransport {
   readonly #timeoutMs: number
   readonly #signal: AbortSignal | undefined
   readonly #events: EventSink | undefined
+  /** The bot's own id: the part of its token before the colon. */
+  readonly botId: string | undefined
 
   constructor(options: BotTransportOptions) {
+    this.botId = /^(\d+):/.exec(options.token)?.[1]
     this.#token = options.token
     this.#baseUrl = options.baseUrl ?? API
     this.#fetch = options.fetch
@@ -129,24 +132,26 @@ export class TelegramBotTransport {
       const failure =
         response.status >= 500
           ? this.#refused(method, refusalOf(method, {}, response.status), reads)
-          : new CliError("invalid_response", `Telegram answered ${method} with something that is not JSON`, {
-              operation: method,
-              status: response.status,
-            })
+          : unreadable(method, response.status, reads)
       end({ ...answered, errorCode: failure.code })
       throw failure
     }
-    if (answer.ok === true) {
+    if (answer?.ok === true && answer.result !== undefined) {
       end(answered)
       return answer.result
     }
+    if (response.ok && answer?.ok !== false) {
+      const failure = unreadable(method, response.status, reads)
+      end({ ...answered, errorCode: failure.code })
+      throw failure
+    }
     const secretValues = [this.#token, ...secrets]
-    if (answer.description) {
+    if (answer?.description) {
       for (const secret of secretValues)
         if (secret) answer.description = answer.description.split(secret).join("[redacted]")
       answer.description = answer.description.replace(/\b\d+:[A-Za-z0-9_-]{20,}\b/g, "[redacted]")
     }
-    const refusal = this.#refused(method, refusalOf(method, answer, response.status), reads)
+    const refusal = this.#refused(method, refusalOf(method, answer ?? {}, response.status), reads)
     end({ ...answered, errorCode: refusal.code })
     throw refusal
   }
@@ -185,6 +190,19 @@ export class TelegramBotTransport {
     )
   }
 }
+
+/** Not Telegram's envelope. In a 2xx it says neither that a write was made nor that it was refused (WC-LIFE-9). */
+export const unreadable = (method: string, status: number, reads: boolean): CliError =>
+  reads || status >= 300
+    ? new CliError("invalid_response", `Telegram answered ${method} with something that is not its JSON`, {
+        operation: method,
+        status,
+      })
+    : new CliError(
+        "outcome_unknown",
+        `Telegram's answer to ${method} cannot be read; it may or may not have carried it out — check before repeating it`,
+        { operation: method, status, retryable: false },
+      )
 
 interface CallOptions {
   reads?: boolean

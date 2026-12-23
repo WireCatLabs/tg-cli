@@ -10,7 +10,7 @@ import type {
   Page,
 } from "@wirecat/cli-core"
 import { toCliError } from "./errors.js"
-import { type Feature, publicName } from "./feature.js"
+import { type Feature, publicName, stepsOf } from "./feature.js"
 import { answerJoinRequestOf, joinRequestsOf } from "./join-requests.js"
 import {
   type EventOf,
@@ -28,7 +28,6 @@ import {
   MtPeerNotFoundError,
   type Peer,
   PeersIndex,
-  type TelegramClient,
   type Message as TgMessage,
   type tl,
 } from "./mtcute.js"
@@ -208,16 +207,27 @@ export const createGroup = (
 ): Promise<GroupCard> =>
   feature.call(async () => {
     const { client } = feature
-    try {
-      const made = channel ? await client.createChannel({ title }) : await client.createSupergroup({ title })
-      const missing = invited.length > 0 ? await client.addChatMembers(made.id, invited.map(Number), {}) : []
-      const card = toGroupCard(await client.getFullChat(made.id))
-      if (missing.length === 0) return card
-      const notAdded = missing.map((one) => String(one.userId))
-      return { ...card, providerMetadata: { ...card.providerMetadata, notAdded } }
-    } catch (error) {
-      throw feature.unanswered(error, { what: "the group may or may not have been made", check: "chats.list" })
-    }
+    const step = stepsOf(feature)
+    const made = await step(() => (channel ? client.createChannel({ title }) : client.createSupergroup({ title })), {
+      did: ({ id }) => `${channel ? "channel" : "group"} ${id} is made`,
+      lost: { what: "the group may or may not have been made", check: "chats.list" },
+    })
+    const at = { chat_id: String(made.id) }
+    const missing =
+      invited.length === 0
+        ? []
+        : await step(() => client.addChatMembers(made.id, invited.map(Number), {}), {
+            ...at,
+            did: (left) =>
+              left.length === 0
+                ? "the people are added"
+                : `all are added but ${left.map((one) => one.userId).join(", ")}`,
+            lost: { what: "the people may or may not have been added", check: "chats.members.list" },
+          })
+    const card = toGroupCard(await step(() => client.getFullChat(made.id), at))
+    if (missing.length === 0) return card
+    const notAdded = missing.map((one) => String(one.userId))
+    return { ...card, providerMetadata: { ...card.providerMetadata, notAdded } }
   })
 
 /** An invite link, or a public one; a group that asks its admins first answers `requested`. */
@@ -225,12 +235,11 @@ export const join = (feature: Feature, link: string): Promise<GroupCard | { requ
   const typed = link.trim()
   const invite = isInvite(typed)
   return feature.call(async () => {
-    let joined: Awaited<ReturnType<TelegramClient["joinChat"]>>
-    try {
-      joined = await feature.client.joinChat(invite ? typed : publicName(typed))
-    } catch (error) {
-      throw feature.unanswered(error, { what: "you may or may not have joined", check: "chats.list" })
-    }
+    const step = stepsOf(feature)
+    const joined = await step(() => feature.client.joinChat(invite ? typed : publicName(typed)), {
+      did: (answer) => (answer.status === "ok" ? `you joined ${answer.chat.id}` : "Telegram took the request"),
+      lost: { what: "you may or may not have joined", check: "chats.list" },
+    })
     if (joined.status === "request_sent") return { requested: true as const }
     if (joined.status !== "ok") {
       throw new CliError(
@@ -238,7 +247,8 @@ export const join = (feature: Feature, link: string): Promise<GroupCard | { requ
         "this group asks a bot to check who joins, which only the Telegram app can show",
       )
     }
-    return toGroupCard(await feature.client.getFullChat(joined.chat.id))
+    const { id } = joined.chat
+    return toGroupCard(await step(() => feature.client.getFullChat(id), { chat_id: String(id) }))
   })
 }
 
@@ -273,24 +283,27 @@ export const updateGroup = (
   const peer = Number(chatId)
   return feature.call(async () => {
     const { client } = feature
-    try {
-      if (title !== undefined) await client.setChatTitle(peer, title)
-      if (description !== undefined) await client.setChatDescription(peer, description)
-      const { allCanPin, onlyAdminsAdd, joinApproval } = settings
-      if (typeof joinApproval === "boolean") await client.toggleJoinRequests(peer, joinApproval)
-      if (typeof allCanPin === "boolean" || typeof onlyAdminsAdd === "boolean") {
-        const current = (await client.getFullChat(peer)).defaultPermissions?.raw
-        const { _: _kind, untilDate: _until, ...taken } = current ?? { _: "chatBannedRights", untilDate: 0 }
-        await client.setChatDefaultPermissions(peer, {
+    const step = stepsOf(feature)
+    const change = (did: string, work: () => Promise<unknown>) =>
+      step(work, { did, lost: { what: `whether ${did} is not known`, check: "chats.show" } })
+    if (title !== undefined) await change("the title is set", () => client.setChatTitle(peer, title))
+    if (description !== undefined)
+      await change("the description is set", () => client.setChatDescription(peer, description))
+    const { allCanPin, onlyAdminsAdd, joinApproval } = settings
+    if (typeof joinApproval === "boolean")
+      await change("join approval is set", () => client.toggleJoinRequests(peer, joinApproval))
+    if (typeof allCanPin === "boolean" || typeof onlyAdminsAdd === "boolean") {
+      const current = (await step(() => client.getFullChat(peer))).defaultPermissions?.raw
+      const { _: _kind, untilDate: _until, ...taken } = current ?? { _: "chatBannedRights", untilDate: 0 }
+      await change("the members' rights are set", () =>
+        client.setChatDefaultPermissions(peer, {
           ...taken,
           ...(typeof allCanPin === "boolean" ? { pinMessages: !allCanPin } : {}),
           ...(typeof onlyAdminsAdd === "boolean" ? { inviteUsers: onlyAdminsAdd } : {}),
-        })
-      }
-    } catch (error) {
-      throw feature.unanswered(error, { what: "the group may have changed in part", check: "chats.show" })
+        }),
+      )
     }
-    return toGroupCard(await client.getFullChat(peer))
+    return toGroupCard(await step(() => client.getFullChat(peer)))
   })
 }
 
@@ -298,12 +311,12 @@ export const updateGroup = (
 export const resetInviteLink = (feature: Feature, chatId: string): Promise<GroupCard> => {
   const peer = Number(chatId)
   return feature.call(async () => {
-    try {
-      await feature.client.exportInviteLink(peer)
-    } catch (error) {
-      throw feature.unanswered(error, { what: "the link may or may not have been replaced", check: "chats.links.show" })
-    }
-    return toGroupCard(await feature.client.getFullChat(peer))
+    const step = stepsOf(feature)
+    await step(() => feature.client.exportInviteLink(peer), {
+      did: "the link is replaced",
+      lost: { what: "the link may or may not have been replaced", check: "chats.links.show" },
+    })
+    return toGroupCard(await step(() => feature.client.getFullChat(peer)))
   })
 }
 
@@ -438,15 +451,12 @@ export const addMembers = (
 /** One request per person, in turn: Telegram rate-limits these hard. */
 export const removeMembers = (feature: Feature, chatId: string, removed: string[]): Promise<void> =>
   feature.call(async () => {
+    const step = stepsOf(feature)
     for (const person of removed) {
-      try {
-        await feature.client.kickChatMember({ chatId: Number(chatId), userId: Number(person) })
-      } catch (error) {
-        throw feature.unanswered(error, {
-          what: `${person} may or may not have been removed`,
-          check: "chats.members.list",
-        })
-      }
+      await step(() => feature.client.kickChatMember({ chatId: Number(chatId), userId: Number(person) }), {
+        did: `${person} is removed`,
+        lost: { what: `${person} may or may not have been removed`, check: "chats.members.list" },
+      })
     }
   })
 

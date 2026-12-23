@@ -31,7 +31,7 @@ const retryAfter = (error: unknown): number | undefined => {
 
 /**
  * Every call discovery makes to Telegram, one at a time and paced: a soft daily cap counted per account, a wait up to
- * a minute sat out once, a longer one remembered and the run ended. Never another account, never another address.
+ * a minute sat out once, a longer one remembered and the run ended. Each wait holds the profile's other commands too. Never another account, never another address.
  */
 export class CallBudget {
   calls = 0
@@ -43,6 +43,12 @@ export class CallBudget {
       /** 0: no cap. */
       dailyCap: number
       pacer: Pacer
+      /** The profile's one pace, which every command and process using this account shares. */
+      shared: {
+        /** Refuses with `rate_limited` when Telegram asked for a wait too long to sit out. */
+        turn: () => Promise<void>
+        hold: (waitMs: number) => Promise<void>
+      }
       flood: FloodMemory
       sleep: (ms: number) => Promise<void>
     },
@@ -72,30 +78,41 @@ export class CallBudget {
     if (owed) throw new DiscoveryStopped("flood_wait", `Telegram asked this account to wait until ${owed}`, owed)
     this.#refuseOverCap()
     await this.options.pacer.wait()
-    this.options.db.callsToday(this.options.account, 1)
-    this.calls++
+    await this.#turn()
     try {
       return await work()
     } catch (error) {
       const wait = retryAfter(error)
       if (wait === undefined) throw error
       if (wait <= LONGEST_WAIT_MS) {
+        await this.options.shared.hold(wait)
         await this.options.sleep(wait)
-        this.options.db.callsToday(this.options.account, 1)
-        this.calls++
+        await this.#turn()
         try {
           return await work()
         } catch (again) {
           const second = retryAfter(again)
           if (second === undefined) throw again
-          throw this.#stop(second)
+          throw await this.#stop(second)
         }
       }
-      throw this.#stop(wait)
+      throw await this.#stop(wait)
     }
   }
 
-  #stop(waitMs: number): DiscoveryStopped {
+  async #turn(): Promise<void> {
+    try {
+      await this.options.shared.turn()
+    } catch (error) {
+      if (!isCliError(error) || error.code !== "rate_limited") throw error
+      throw new DiscoveryStopped("flood_wait", error.message, String(error.details.retry_at))
+    }
+    this.options.db.callsToday(this.options.account, 1)
+    this.calls++
+  }
+
+  async #stop(waitMs: number): Promise<DiscoveryStopped> {
+    await this.options.shared.hold(waitMs)
     const kept = this.options.flood.remember({ operation: FLOOD_OPERATION, waitMs, providerError: "FLOOD_WAIT" })
     return new DiscoveryStopped(
       "flood_wait",

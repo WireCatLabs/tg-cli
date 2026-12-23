@@ -12,7 +12,7 @@ export const TG: AppIdentity = {
   version: VERSION,
   issues: "https://github.com/WireCatLabs/tg-cli/issues/new",
   locale: "en-GB",
-  errors: { reasons: REASONS, details: ["migrated_chat_id", "proxy"] },
+  errors: { reasons: REASONS, details: ["deleted", "done", "migrated_chat_id", "proxy"] },
 }
 
 // What `wcat` and WireCat Desktop show before the tool is installed; src/wcat.ts adds the permission keys. `hosts` is

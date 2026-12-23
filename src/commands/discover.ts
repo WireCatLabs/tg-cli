@@ -3,17 +3,21 @@ import { CliError } from "@wirecat/cli-base"
 import { annotate } from "@wirecat/cli-base/commands"
 import {
   asFirstWord,
+  DEFAULT_PACE,
   environmentOf,
   FETCH,
   FloodMemory,
   floodPathFor,
   fromFile,
   openCache,
+  Pacer as ProfilePacer,
+  pacePathFor,
   pagedList,
   pageOf,
   renderAnswer,
   runsLong,
   storePath,
+  waitForTurn,
   withPaging,
 } from "@wirecat/cli-core"
 import { Command, InvalidArgumentError } from "commander"
@@ -81,11 +85,21 @@ const openTools = async (command: Command, context: CommandContext, account: str
     store = existsSync(ownPath) ? await openCache(ownPath) : undefined
     store?.exec("PRAGMA query_only = 1")
     const { paceSeconds, dailyCap } = paceOf(context)
+    const { requestsPerMinute: perMinute = DEFAULT_PACE.perMinute } = context.settings
+    const profilePace = new ProfilePacer(pacePathFor(TG, context.profile, context.env), { ...DEFAULT_PACE, perMinute })
+    const { warn } = context.renderer
     const budget = new CallBudget({
       db,
       account,
       dailyCap,
       pacer: new Pacer(paceSeconds * 1000, sleep),
+      shared: {
+        turn: () => waitForTurn(profilePace, { name: "Telegram", operation: "discover", warn, sleep }),
+        hold: (waitMs) =>
+          profilePace.holdFor(waitMs).catch((error) => {
+            warn(`could not hold this profile's other commands: ${error instanceof Error ? error.message : error}`)
+          }),
+      },
       flood: new FloodMemory(floodPathFor(TG, context.profile, context.env)),
       sleep,
     })

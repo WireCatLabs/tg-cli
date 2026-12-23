@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { telegramDiscovery } from "./discovery.js"
-import type { Feature } from "./feature.js"
-import { Long } from "./mtcute.js"
+import { type Feature, unknownIfUnanswered } from "./feature.js"
+import { Long, tl } from "./mtcute.js"
 
 // Shaped as Telegram's TL objects; every id, name and text is invented.
 const rawChannel = (id: number, fields: Record<string, unknown> = {}) => ({
@@ -25,11 +25,30 @@ const featureWith = (answers: Record<string, (request: Record<string, unknown>) 
     },
     resolveChannel: async (id: number) => ({ _: "inputChannel", channelId: id, accessHash: Long.ZERO }),
   }
-  const feature = { client, call: (work: () => Promise<unknown>) => work() } as unknown as Feature
+  const call = (work: () => Promise<unknown>) => work()
+  const write = (what: string, work: () => Promise<unknown>) =>
+    work().catch((error) => {
+      throw unknownIfUnanswered(error, what)
+    })
+  const feature = { client, call, write } as unknown as Feature
   return { feature, asked }
 }
 
 describe("telegramDiscovery", () => {
+  it("**says a paid search that failed at Telegram may have cost Stars**, and a free one only failed", async () => {
+    const { feature } = featureWith({
+      "channels.searchPosts": () => {
+        throw new tl.RpcError(500, "INTERNAL")
+      },
+    })
+    const discovery = telegramDiscovery(feature)
+    await expect(discovery.searchPosts("designer", { limit: 20, stars: 15 })).rejects.toMatchObject({
+      code: "outcome_unknown",
+      message: expect.stringContaining("15 Stars"),
+    })
+    await expect(discovery.searchPosts("designer", { limit: 20 })).rejects.toThrow("INTERNAL")
+  })
+
   it("reads a group's pinned message id and that one message, without joining", async () => {
     const { feature, asked } = featureWith({
       "channels.getFullChannel": () => ({

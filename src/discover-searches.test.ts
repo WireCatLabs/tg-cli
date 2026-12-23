@@ -84,7 +84,10 @@ const setUp = (postEmbedder: OpenPostEmbedder = noModel) => {
   const calls: Calls = { quota: 0, search: [] }
   let telegram = telegramWith(calls, PAGES)
   let signedIn = false
-  const tg = async (argv: string[]): Promise<{ code: number; stdout: string; stderr: string }> => {
+  const tg = async (
+    argv: string[],
+    output: Partial<ReturnType<typeof captureStreams>> = {},
+  ): Promise<{ code: number; stdout: string; stderr: string }> => {
     if (!signedIn) {
       signedIn = true
       // The first sync makes the profile and its store, as the owner's first `tg` run does.
@@ -93,7 +96,7 @@ const setUp = (postEmbedder: OpenPostEmbedder = noModel) => {
     const streams = captureStreams()
     const code = await run(argv, {
       postEmbedder,
-      streams,
+      streams: { ...streams, ...output },
       tty: false,
       keyring: memoryKeyring(),
       env,
@@ -169,6 +172,21 @@ describe("tg <profile> discover searches", () => {
     const wider = await answer([...searches, "run", "agent-tg", "--since-time", "30d"])
     expect(links(wider)).toContain("https://t.me/bots_daily/12")
     expect(calls.search).toHaveLength(2)
+  })
+
+  it("**lists the posts of a --new run again when it could not print them**", async () => {
+    const { tg, answer } = setUp()
+    await answer([...searches, "create", "agent-tg", "claude telegram"])
+    await answer([...searches, "run", "--online"])
+    const broken = await tg([...searches, "run", "--new", "--json"], {
+      data: () => {
+        throw new Error("the disk is full")
+      },
+    })
+    expect(broken.code).not.toBe(0)
+
+    expect((await answer([...searches, "run", "--new"])).items.length).toBeGreaterThan(0)
+    expect((await answer([...searches, "run", "--new"])).items).toEqual([])
   })
 
   it("a repost of a reported text in another chat is not new", async () => {

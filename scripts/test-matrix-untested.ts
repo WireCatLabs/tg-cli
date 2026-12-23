@@ -63,12 +63,6 @@ export const UNTESTED: Untested[] = [
     ...entry,
     reason: "cli-core src/cli/schedule/schedule.test.ts drives it through the shared schedule commands the CLI mounts",
   })),
-  ...["bot messages send --button", "bot messages edit --button", "bot messages edit --no-buttons"].map((entry) => ({
-    command: entry.slice(0, entry.lastIndexOf(" ")),
-    option: entry.slice(entry.lastIndexOf(" ") + 1),
-    reason:
-      "cli-core src/cli/bot/messages.test.ts sends and edits a message's inline buttons through the shared bot commands",
-  })),
   {
     command: "schedule command",
     option: "--notify-on",

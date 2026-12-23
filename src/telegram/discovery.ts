@@ -106,8 +106,8 @@ export const telegramDiscovery = (feature: Feature): DiscoveryTelegram => {
       }),
     postSearchQuota: (query) =>
       feature.call(async () => quotaOf(await feature.client.call({ _: "channels.checkSearchPostsFlood", query }))),
-    searchPosts: (query, { limit, stars, after }) =>
-      feature.call(async (): Promise<PostPage> => {
+    searchPosts: (query, { limit, stars, after }) => {
+      const search = async (): Promise<PostPage> => {
         let offsetPeer: tl.TypeInputPeer = { _: "inputPeerEmpty" }
         if (after) {
           const channel = known.get(after.telegramId)
@@ -157,6 +157,10 @@ export const telegramDiscovery = (feature: Feature): DiscoveryTelegram => {
             : {}),
           ...(slice?.searchFlood ? { quotaAfter: quotaOf(slice.searchFlood) } : {}),
         }
-      }),
+      }
+      return stars === undefined
+        ? feature.call(search)
+        : feature.write(`the search may have run and cost ${stars} Stars; a repeat may cost them again`, search)
+    },
   }
 }

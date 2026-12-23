@@ -58,6 +58,24 @@ describe("a post's comments", () => {
     )
   })
 
+  const service = (id: number) => ({ ...reply(id), _: "messageService", action: { _: "messageActionPinMessage" } })
+  const answered = (messages: unknown[]) => ({ _: "messages.channelMessages", messages, chats: [], users: [] })
+
+  it("**says older ones remain when a service message is in the page**", async () => {
+    const { fake } = client(answered([reply(5), service(4), reply(3)]))
+    const page = await commentsOf(fake, -1000000000001, 42, { limit: 2 })
+    expect(page.items.map((one) => one.id)).toEqual([3, 5])
+    expect(page.hasMore).toBe(true)
+  })
+
+  it("reads on past a page of service messages alone, so a page that has more is never empty", async () => {
+    const { fake, call } = client(answered([reply(3)]))
+    call.mockResolvedValueOnce(answered([service(5), service(4)]))
+    const page = await commentsOf(fake, -1000000000001, 42, { limit: 1 })
+    expect(page).toMatchObject({ items: [{ id: 3 }], hasMore: false })
+    expect(call).toHaveBeenLastCalledWith(expect.objectContaining({ offsetId: 4 }))
+  })
+
   it("asks for at most Telegram's 100, and reads a full page of 100 as more to come", async () => {
     const full = Array.from({ length: 100 }, (_, i) => reply(200 - i))
     const { fake, call } = client({ _: "messages.channelMessages", messages: full, chats: [], users: [] })

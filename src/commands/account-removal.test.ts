@@ -2,9 +2,11 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { captureStreams, type KeyringStore, memoryKeyring } from "@wirecat/cli-base"
-import { holdLock, lockPath } from "@wirecat/cli-core"
+import { holdLock, lockPath, openCache, rememberAccount } from "@wirecat/cli-core"
 import { describe, expect, it, vi } from "vitest"
 import { TG } from "../app.js"
+import { DiscoveryDb, discoveryPath } from "../discover/db.js"
+import { SavedSearches } from "../discover/searches.js"
 import { run } from "../program.js"
 import { TELEGRAM_REMOVAL } from "./account-removal.js"
 
@@ -97,6 +99,50 @@ describe("account remove", () => {
     expect(item.data).toBe("deleted")
     expect(existsSync(join(here.sessions, "work.session"))).toBe(false)
     expect(existsSync(join(here.sessions, "personal.session"))).toBe(true)
+  })
+
+  it("**--delete-data deletes the account's rows in discovery.db**, and no other account's", async () => {
+    const here = setup()
+    rememberAccount(TG, "personal", "500", here.env)
+    rememberAccount(TG, "work", "600", here.env)
+    const path = discoveryPath(here.env)
+    const db = await DiscoveryDb.open(path)
+    const { id } = db.saveChat({ telegramId: "-1001", kind: "channel", title: "Synthetic" })
+    const other = db.saveChat({ telegramId: "-1002", kind: "channel", title: "Synthetic 2" })
+    for (const account of ["500", "600"]) {
+      db.observe(id, account, { source: "search_posts", query: "logo" })
+      db.connect(id, other.id, "link", account)
+      db.callsToday(account, 1)
+      const searches = SavedSearches.open(db, account)
+      searches.save("logos", "logo", [], false)
+      db.database
+        .prepare("INSERT INTO reported_posts VALUES (?, '-1001', 1, 'logo', 'logos', ?)")
+        .run(account, new Date().toISOString())
+    }
+    db.close()
+    const rows = async () => {
+      const read = await openCache(path)
+      try {
+        const count = (table: string) =>
+          read
+            .prepare(`SELECT account FROM ${table} ORDER BY account`)
+            .all()
+            .map((row) => String(row.account))
+        return ["observations", "edges", "calls", "saved_searches", "reported_posts"].map(count)
+      } finally {
+        read.close()
+      }
+    }
+    const entry = { kind: "store", target: `telegram:500 in ${path}` }
+
+    const kept = await tg(["personal", "account", "remove", "--keep-data", "--dry-run", "--json"], here)
+    expect(kept.item.kept).toContainEqual(expect.objectContaining(entry))
+    expect(await rows()).toEqual(Array(5).fill(["500", "600"]))
+
+    const { code, item } = await tg(["personal", "account", "remove", "--delete-data", "--yes", "--json"], here)
+    expect(code).toBe(0)
+    expect(item.removed).toContainEqual(entry)
+    expect(await rows()).toEqual(Array(5).fill(["600"]))
   })
 
   it("**--dry-run changes nothing** and logs nothing out", async () => {

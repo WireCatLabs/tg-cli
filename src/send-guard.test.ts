@@ -480,6 +480,23 @@ describe("the send guard in front of the other writes", () => {
     ])
   })
 
+  it("**prints the group that was made when its people could not be added**", async () => {
+    const adapter = scripted({
+      people: async () => ["91"],
+      createGroup: async () => {
+        throw new CliError("permission_error", "group -100701 is made, but Telegram refused", {
+          chat_id: "-100701",
+          done: ["group -100701 is made"],
+        })
+      },
+    })
+    const { error } = await tg(["g-partly", "chats", "create", "Plans", "Ivan", "--json"], adapter)
+    expect(error.details).toMatchObject({
+      chat_id: "-100701",
+      done: ["group -100701 is made"],
+    })
+  })
+
   it("**changes a group and its link through the guard**", async () => {
     const card = {
       ...chat,

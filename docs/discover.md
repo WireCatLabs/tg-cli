@@ -236,11 +236,12 @@ costs only that search's later pages, with a line on stderr.
   `tg personal config set discover_pace 5`
 - `discover_daily_cap`: the most calls in a day, 200 by default; `0` means no cap.
 
-Previews have their own pace of about one page every 2.5 seconds.
+Each call also takes a turn in the profile's one pace ([limits and waits](limits.md)), so `discover` and your
+other commands wait for each other. Previews have their own pace of about one page every 2.5 seconds.
 
 When Telegram asks to wait up to a minute, `tg` waits once and goes on. A longer wait stops the run:
 the results found so far are shown, with a line that says when to try again. The wait is kept under
-`flood` ([limits and waits](limits.md)), so the next run uses only your own chats until it is over.
+`flood`, so the next run uses only your own chats until it is over, and it holds the profile's other commands too.
 `discover` never switches accounts and never uses a proxy of its own.
 
 ## What it does not do

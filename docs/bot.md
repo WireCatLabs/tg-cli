@@ -175,7 +175,9 @@ supergroups. Telegram's Bot API cannot list a chat's members or add people.
 ## What the bot kept
 
 Everything `tg sales bot watch` saw is kept on this computer, and these commands read it without
-asking Telegram. A person is an id, an `@username` or part of a name.
+asking Telegram. A person is an id, an `@username` or part of a name. A place, a contact card, a poll or a sticker is
+kept with what it holds; a kind without text or a file, such as a changed group title, is kept with its name in
+brackets: `[new_chat_title]`.
 
 ```sh
 tg sales bot messages list "Team"
@@ -213,6 +215,7 @@ tg sales bot messages sync -1001234567890 --last 200 --pause 1s
 `--until-id` starts at that message, given as its t.me link, inclusive, and must name the same chat. Without it, the command
 uses the newest message the bot has kept for the chat. If there is none, it reads the newest from
 the same profile's personal session, if it has one. If neither knows a number, it exits with code `2` and asks for `--until-id`.
+If the personal session cannot answer, for example because its login ended, the command fails with that error.
 It uses the profile's own Telegram app credentials (`api_id` and `api_hash`), never another profile's;
 `WCTG_API_ID` and `WCTG_API_HASH` also work. No personal login is made.
 
@@ -346,10 +349,14 @@ for every file field of the call.
 Secret fields such as `secret_token` and `provider_token` use stdin or a JSON file readable
 only by its owner; they have no separate argument flags.
 
-Operations use `permissions.bot.api.<method>`, the bot's recipient list and its send journal.
+Operations use `permissions.bot.api.<method>`, the bot's recipient list and its send journal. The list covers the
+chat and the person a write names: `send-gift --user-id 4815162342` needs `user:4815162342` on it.
 Destructive actions ask by default. `get-updates` also asks: its offset can acknowledge or
 forget updates. An unanswered write is never retried automatically. This interface requires
 the messenger and refuses `--offline`.
+
+What a call sends, edits or deletes goes into the bot's local copy, as with `bot messages`. `copy-message`,
+`copy-messages` and `forward-messages` are not in it: Telegram answers them with message ids alone.
 
 `get-managed-bot-token` and `replace-managed-bot-token` require `--store-token <profile>`.
 The returned token goes only to the OS keyring and is never printed. The destination must
@@ -397,8 +404,8 @@ the server speaks for and which writing tools are on.
 
 Raw `bot api <operation>` tools need `permissions.bot.api: allow` (or `ask`); the default is `deny`, and
 `permissions.bot: allow` does not enable them. Discovery keeps these commands visible and names the
-missing permission when they are unavailable. These calls bypass the send guard and the recipient
-list. Enable them from a terminal only when the agent needs unrestricted Bot API calls:
+missing permission when they are unavailable. These calls keep to the bot's recipient list and go into its
+journal, but they reach every Bot API method. Enable them from a terminal only when the agent needs that:
 
 ```sh
 tg sales config set --bot permissions.bot.api allow

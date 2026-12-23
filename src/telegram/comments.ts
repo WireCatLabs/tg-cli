@@ -34,7 +34,8 @@ export const discussionOf = async (client: Client, channelId: number, postId: nu
 
 /**
  * Newest first from Telegram, one more than asked to know whether older ones remain; answered oldest first.
- * Telegram returns at most 100, so at a limit of 100 or more a full page is the only sign that more remain.
+ * Telegram returns at most 100, so at a limit of 100 or more a full page is the only sign that more remain. It counts
+ * service messages too, so what remains is told from its page, not from the comments in it.
  */
 export const commentsOf = async (
   client: Client,
@@ -59,5 +60,9 @@ export const commentsOf = async (
   const found = answer.messages
     .filter((one): one is tl.RawMessage => one._ === "message")
     .map((one) => new TgMessage(one, peers))
-  return { items: found.slice(0, limit).reverse(), hasMore: found.length > limit || found.length === PAGE }
+  const hasMore = answer.messages.length > limit || answer.messages.length === PAGE
+  const oldest = answer.messages.at(-1)
+  if (found.length === 0 && hasMore && oldest)
+    return commentsOf(client, channelId, postId, { limit, before: oldest.id })
+  return { items: found.slice(0, limit).reverse(), hasMore }
 }
