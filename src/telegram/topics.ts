@@ -6,6 +6,7 @@ import {
   messageNumber,
   parseSendId,
   remoteMessage,
+  stepsOf,
   topicNumber,
   unknownIfUnanswered,
 } from "./feature.js"
@@ -203,26 +204,40 @@ export const editTopic = (
     throw new CliError("validation_error", "only the General topic (id 1) can be hidden")
   return feature.call(async () => {
     const { client } = feature
-    const unchanged = (error: unknown) => {
-      if (!tl.RpcError.is(error, "TOPIC_NOT_MODIFIED") && !tl.RpcError.is(error, "PINNED_TOPIC_NOT_MODIFIED"))
-        throw unknownIfUnanswered(error, "the topic may have changed — repeating it is safe")
-    }
+    const step = stepsOf(feature)
+    const change = (did: string, work: () => Promise<unknown>) =>
+      step(
+        async () => {
+          try {
+            await work()
+          } catch (error) {
+            if (!tl.RpcError.is(error, "TOPIC_NOT_MODIFIED") && !tl.RpcError.is(error, "PINNED_TOPIC_NOT_MODIFIED"))
+              throw error
+          }
+        },
+        { did, lost: "the topic may have changed — repeating it is safe" },
+      )
     const iconId = icon == null ? icon : await iconIdOf(feature, icon)
     if (title !== undefined || closed !== undefined || iconId !== undefined) {
-      await client
-        .editForumTopic({
+      await change("the topic is edited", () =>
+        client.editForumTopic({
           chatId: Number(chatId),
           topicId: id,
           ...(title === undefined ? {} : { title }),
           ...(closed === undefined ? {} : { closed }),
           ...(iconId === undefined ? {} : { icon: iconId }),
-        })
-        .catch(unchanged)
+        }),
+      )
     }
     if (pinned !== undefined)
-      await client.toggleForumTopicPinned({ chatId: Number(chatId), topicId: id, pinned }).catch(unchanged)
-    if (hidden !== undefined) await client.toggleGeneralTopicHidden({ chatId: Number(chatId), hidden }).catch(unchanged)
-    const [topic] = await client.getForumTopicsById(Number(chatId), id)
+      await change(pinned ? "the topic is pinned" : "the topic is unpinned", () =>
+        client.toggleForumTopicPinned({ chatId: Number(chatId), topicId: id, pinned }),
+      )
+    if (hidden !== undefined)
+      await change(hidden ? "the topic is hidden" : "the topic is shown", () =>
+        client.toggleGeneralTopicHidden({ chatId: Number(chatId), hidden }),
+      )
+    const [topic] = await step(() => client.getForumTopicsById(Number(chatId), id))
     if (!topic) throw new CliError("not_found", `no topic ${topicId} in that chat`)
     // Measured 2026-10-04: a read right after the edit can still show the title and state of edits ago.
     return {

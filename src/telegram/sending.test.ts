@@ -17,7 +17,7 @@ const ALLOWED = new Set([
 ])
 
 /** The middlewares tg gives mtcute, ending in a stand-in for Telegram that answers from `answers` in turn. */
-const callThrough = async (answers: unknown[], said: string[] = [], method = "messages.getHistory") => {
+const callThrough = async (answers: unknown[], said: string[] = [], method = "messages.getHistory", fields = {}) => {
   const chain = [
     ...middlewaresOf({ maxWait: 10_000, maxRetries: 2 }, (line) => said.push(line)),
     (async () => answers.shift()) as RpcCallMiddleware,
@@ -25,7 +25,7 @@ const callThrough = async (answers: unknown[], said: string[] = [], method = "me
   const dispatch = (at: number, context: RpcCallMiddlewareContext): Promise<unknown> =>
     (chain[at] as RpcCallMiddleware)(context, (next) => dispatch(at + 1, next))
   const context = {
-    request: { _: method, peer: { _: "inputPeerUser", userId: 42 }, limit: 20 },
+    request: { _: method, peer: { _: "inputPeerUser", userId: 42 }, limit: 20, ...fields },
     manager: { teardownSignal: new AbortController().signal, _log: { warn: () => {} } },
   } as unknown as RpcCallMiddlewareContext
   const events: DiagnosticEvent[] = []
@@ -101,6 +101,17 @@ describe("retries after Telegram's own failure", () => {
     const { answer } = await callThrough([failure, { _: "updates" }], [], "messages.createChat")
 
     expect(answer).toEqual(failure)
+  })
+
+  it("**a post search that may spend Stars goes once; a free one is asked again**", async () => {
+    const search = (fields: object) =>
+      callThrough([INTERNAL, { _: "messages.messages" }], [], "channels.searchPosts", fields)
+    expect((await search({ allowPaidStars: 10 })).answer).toEqual(INTERNAL)
+
+    vi.useFakeTimers()
+    const free = search({})
+    await vi.advanceTimersByTimeAsync(1000)
+    expect((await free).answer).toEqual({ _: "messages.messages" })
   })
 
   it("**a read is asked again after a 500**", async () => {

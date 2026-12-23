@@ -807,6 +807,21 @@ describe("reading", () => {
     ])
   })
 
+  it("**says a server search has more when an empty message is in its full page**", async () => {
+    const { adapter, client } = await open()
+    client.searchAnswer = {
+      _: "messages.messages",
+      messages: [
+        { _: "messageEmpty", id: 5 },
+        { _: "messageEmpty", id: 4 },
+      ],
+      chats: [],
+      users: [],
+    }
+
+    expect((await adapter.searchMessages({ text: "invoice" }, { limit: 2 })).hasMore).toBe(true)
+  })
+
   it("answers a flood wait on a server search at once, as rate_limited", async () => {
     const { adapter, client } = await open()
     client.searchAnswer = new tl.RpcError(420, "FLOOD_WAIT_30")
@@ -2585,6 +2600,71 @@ describe("making, joining and leaving groups", () => {
       description: null,
       settings: { allCanPin: false, onlyAdminsAdd: false, onlyAdminsCall: null },
       providerMetadata: { notAdded: ["92"] },
+    })
+  })
+
+  describe("a change that fails after its first step", () => {
+    const refused = new tl.RpcError(400, "PEER_FLOOD")
+    const silent = new tl.RpcError(500, "INTERNAL")
+
+    it("**names the group that was made** when adding people is refused or not answered", async () => {
+      const { adapter, client } = await open()
+      const made = { chat_id: "-100700", done: ["group -100700 is made"] }
+      client.addChatMembers.mockRejectedValueOnce(refused)
+      const failure = await adapter.createGroup("Plans", ["91"], { channel: false }).catch((error) => error)
+      expect(failure).toMatchObject({ details: { ...made, provider_error: "PEER_FLOOD" } })
+      expect(failure.code).not.toBe("outcome_unknown")
+      expect(failure.message).toMatch(/^group -100700 is made, but /)
+
+      client.addChatMembers.mockRejectedValueOnce(silent)
+      await expect(adapter.createGroup("Plans", ["91"], { channel: false })).rejects.toMatchObject({
+        code: "outcome_unknown",
+        message: expect.stringContaining("people may or may not have been added"),
+        details: made,
+      })
+    })
+
+    it("**says so when only the read after it failed**: a group made or joined, a link replaced", async () => {
+      const { adapter, client } = await open()
+      client.getFullChat = async () => {
+        throw new tl.RpcError(420, "FLOOD_WAIT_%d")
+      }
+      await expect(adapter.createGroup("Plans", [], { channel: true })).rejects.toMatchObject({
+        details: { chat_id: "-100701", done: ["channel -100701 is made"] },
+      })
+      await expect(adapter.join("@public")).rejects.toMatchObject({
+        details: { chat_id: "-100702", done: ["you joined -100702"] },
+      })
+      await expect(adapter.resetInviteLink("-100700")).rejects.toMatchObject({
+        details: { done: ["the link is replaced"] },
+      })
+    })
+
+    it("**lists what changed** in a group, its members, a topic and the profile", async () => {
+      const { adapter, client } = await open()
+      client.setChatDescription.mockRejectedValueOnce(refused)
+      await expect(adapter.updateGroup("-100700", { title: "New", description: "x" })).rejects.toMatchObject({
+        details: { done: ["the title is set"] },
+      })
+      client.kickChatMember.mockResolvedValueOnce(null).mockRejectedValueOnce(refused)
+      await expect(adapter.removeMembers("-100700", ["91", "92"])).rejects.toMatchObject({
+        details: { done: ["91 is removed"] },
+      })
+      client.toggleForumTopicPinned.mockRejectedValueOnce(refused)
+      await expect(adapter.editTopic("-100500", "12", { title: "New", pinned: true })).rejects.toMatchObject({
+        details: { done: ["the topic is edited"] },
+      })
+      client.setMyProfilePhoto.mockRejectedValueOnce(refused)
+      await expect(
+        adapter.updateProfile({ firstName: "New", photo: { source: new Blob(["x"]) } as never }),
+      ).rejects.toMatchObject({ details: { done: ["the name and bio are set"] } })
+    })
+
+    it("a refused first step did nothing, and says nothing was done", async () => {
+      const { adapter, client } = await open()
+      client.setChatTitle.mockRejectedValueOnce(refused)
+      const failure = await adapter.updateGroup("-100700", { title: "New" }).catch((error) => error)
+      expect(failure.details).not.toHaveProperty("done")
     })
   })
 

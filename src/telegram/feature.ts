@@ -89,6 +89,42 @@ export const unknownIfUnanswered = (error: unknown, what: string, details: Recor
   return error
 }
 
+/**
+ * The steps of one change, in turn. Telegram has no undo: a step that fails after others took effect keeps its own
+ * code and says what is done, so the change is not repeated whole. `lost` says what an unanswered write may have done.
+ */
+export const stepsOf = (feature: Feature) => {
+  const done: string[] = []
+  return async <T>(
+    work: () => Promise<T>,
+    {
+      did,
+      lost,
+      ...details
+    }: { did?: string | ((answer: T) => string); lost?: string | Unanswered; chat_id?: string } = {},
+  ): Promise<T> => {
+    try {
+      const answer = await work()
+      if (did !== undefined) done.push(typeof did === "string" ? did : did(answer))
+      return answer
+    } catch (error) {
+      const known = toCliError(
+        lost === undefined ? error : feature.unanswered(error, lost),
+        feature.checks,
+        feature.login,
+      )
+      if (done.length === 0) throw known
+      const {
+        code,
+        message,
+        details: own,
+      } = known instanceof CliError ? known : new CliError("provider_error", "the next step failed")
+      const { sent: _, ...kept } = own
+      throw withCause(new CliError(code, `${done.join(", ")}, but ${message}`, { ...kept, ...details, done }), known)
+    }
+  }
+}
+
 /** `https://t.me/name`, `t.me/name` or `@name`, as the name alone. */
 export const publicName = (link: string): string =>
   link
