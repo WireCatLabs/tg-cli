@@ -19,6 +19,7 @@ let refusing: string | undefined
 let pages: unknown[][]
 let stop: AbortController
 let webhook: string
+let sentAs: typeof GROUP | undefined
 
 const ok = (result: unknown) => new Response(JSON.stringify({ ok: true, result }))
 
@@ -56,6 +57,7 @@ const telegram: FetchLike = async (url, init) => {
     message_id: next++,
     chat,
     from: BOT,
+    ...(sentAs ? { sender_chat: sentAs } : {}),
     date: 1_759_312_800,
     text,
     ...(reply
@@ -136,6 +138,7 @@ beforeEach(async () => {
   pages = []
   stop = new AbortController()
   webhook = ""
+  sentAs = undefined
   await tg(["sales", "bot", "auth", "set"], TOKEN)
   await tg(["sales", "bot", "chats", "show", String(GROUP.id)])
   requests = []
@@ -177,6 +180,13 @@ describe("tg bot messages send", () => {
     await tg(["sales", "bot", "messages", "send", "Team", "and tomorrow"])
     const newest = await tg(["sales", "bot", "messages", "list", "Team", "--limit", "1", "--json"])
     expect(newest.answer.items.map((item: { id: string }) => item.id)).toEqual(["501"])
+  })
+
+  it("**keeps a message sent as the group under the bot's own copy**", async () => {
+    sentAs = GROUP
+    expect((await tg(["sales", "bot", "messages", "send", "Team", "as the group", "--json"])).code).toBe(0)
+    const kept = await tg(["sales", "bot", "messages", "list", "Team", "--offline", "--json"])
+    expect(kept.answer.items).toMatchObject([{ text: "as the group", sender_id: String(BOT.id) }])
   })
 
   it("**names the supergroup a group became** in the error, so a script can retry there", async () => {
@@ -433,6 +443,29 @@ describe("tg bot watch", () => {
     stop = new AbortController()
     const kept = await tg(["sales", "bot", "messages", "show", "Team", "600", "--offline", "--json"])
     expect(kept.answer.item).toMatchObject({ text: "hi bot", sender_id: "42" })
+  })
+
+  it("**keeps what a message without text holds**: a place, a contact card, a sticker", async () => {
+    const from = { message_id: 610, chat: GROUP, from: ANN, date: 1_759_312_800 }
+    pages = [
+      [
+        { update_id: 21, message: { ...from, location: { latitude: 39.47, longitude: -0.38 } } },
+        {
+          update_id: 22,
+          message: { ...from, message_id: 611, contact: { phone_number: "+70000000002", first_name: "Bob" } },
+        },
+        { update_id: 23, message: { ...from, message_id: 612, sticker: { file_id: "s", emoji: "🙂" } } },
+      ],
+    ]
+    await tg(["sales", "bot", "watch", "--jsonl"])
+
+    stop = new AbortController()
+    const kept = await tg(["sales", "bot", "messages", "list", "Team", "--offline", "--json"])
+    expect(kept.answer.items).toMatchObject([
+      { id: "610", attachments: [{ kind: "location", url: "geo:39.47,-0.38" }] },
+      { id: "611", text: "Bob, +70000000002", attachments: [{ kind: "contact", name: "Bob" }] },
+      { id: "612", attachments: [{ kind: "sticker" }] },
+    ])
   })
 
   it("**prints an update once** when Telegram delivers it again", async () => {

@@ -61,7 +61,11 @@ export const telegramBotAdapter = (transport: TelegramBotTransport): BotAdapter 
       username: bot.username ?? null,
     }
   }
-  const sent = (answer: unknown) => toMessage(answer as TgMessage, self)
+  // Sent as a chat, it still names the bot: cli-core takes the sender of a sent message for the bot's own id.
+  const sent = (answer: unknown) => {
+    const { sender_chat: _, ...message } = answer as TgMessage
+    return toMessage(message, self)
+  }
 
   return {
     me,

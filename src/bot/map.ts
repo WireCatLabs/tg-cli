@@ -1,7 +1,6 @@
 import { CliError } from "@wirecat/cli-base"
 import type {
   AdminRight,
-  Attachment,
   BotChatAdmin,
   BotEvent,
   Chat,
@@ -11,6 +10,8 @@ import type {
   QuotedMessage,
   TextSpan,
 } from "@wirecat/cli-core"
+import type * as Api from "./generated/types.js"
+import { attachmentsOf, pollOf, textOf } from "./incoming.js"
 
 /** Telegram's [User](https://core.telegram.org/bots/api#user), the fields read here. */
 export interface User {
@@ -35,14 +36,44 @@ interface FileRef {
   file_id: string
   file_size?: number
   file_name?: string
+  mime_type?: string
   duration?: number
+  /** A sticker's. */
+  emoji?: string
 }
 
+/** Telegram's [MessageOrigin](https://core.telegram.org/bots/api#messageorigin). */
+type TgOrigin = { date: number } & (
+  | { type: "user"; sender_user: User }
+  | { type: "hidden_user"; sender_user_name: string }
+  | { type: "chat"; sender_chat: TgChat }
+  | { type: "channel"; chat: TgChat; message_id: number }
+)
+
+type ShownKinds =
+  | "location"
+  | "venue"
+  | "contact"
+  | "poll"
+  | "story"
+  | "dice"
+  | "game"
+  | "invoice"
+  | "checklist"
+  | "paid_media"
+  | "web_app_data"
+  | "rich_message"
+
 /** Telegram's [Message](https://core.telegram.org/bots/api#message), the fields read here. */
-export interface TgMessage {
+export interface TgMessage extends Pick<Api.Message, ShownKinds> {
   message_id: number
+  message_thread_id?: number
+  is_topic_message?: boolean
   chat: TgChat
   from?: User
+  sender_chat?: TgChat
+  forward_origin?: TgOrigin
+  is_automatic_forward?: boolean
   date: number
   edit_date?: number
   text?: string
@@ -53,6 +84,9 @@ export interface TgMessage {
   voice?: FileRef
   video?: FileRef
   audio?: FileRef
+  video_note?: FileRef
+  animation?: FileRef
+  sticker?: FileRef
 }
 
 const KINDS: Record<TgChat["type"], ChatKind> = {
@@ -67,63 +101,80 @@ const ENTITY: Record<Markup["type"], string> = { bold: "bold", italic: "italic",
 const nameOf = (person: { first_name?: string; last_name?: string } | undefined): string | null =>
   person ? [person.first_name, person.last_name].filter(Boolean).join(" ") || null : null
 
+const titleOf = (chat: TgChat): string | null => chat.title ?? nameOf(chat)
+
 const iso = (seconds: number): string => new Date(seconds * 1000).toISOString()
 
-/**
- * A file by Telegram's `file_id` only. ⚠ Never a download address: Telegram's has the bot token in
- * it, and an `Attachment.url` would put the token into the store and into command output.
- */
-const attachmentsOf = (message: TgMessage): Attachment[] => {
-  const files: [string, FileRef | undefined][] = [
-    ["photo", message.photo?.at(-1)],
-    ["file", message.document],
-    ["voice", message.voice],
-    ["video", message.video],
-    ["audio", message.audio],
-  ]
-  return files.flatMap(([kind, file]) => {
-    if (!file) return []
-    const attachment: Attachment = { kind, providerRef: { fileId: file.file_id } }
-    if (file.file_name) attachment.name = file.file_name
-    if (file.file_size !== undefined) attachment.size = file.file_size
-    if (file.duration !== undefined) attachment.duration = file.duration
-    return [attachment]
-  })
-}
+/** Who wrote it. With `sender_chat` set, Telegram puts a stand-in user into `from`. */
+const senderOf = ({ from, sender_chat: chat }: TgMessage) => ({
+  senderId: chat ? String(chat.id) : from ? String(from.id) : null,
+  senderName: chat ? titleOf(chat) : nameOf(from),
+})
+
+const wroteIt = ({ from, sender_chat }: TgMessage, selfId: string | undefined): boolean | null =>
+  selfId === undefined || !from || sender_chat ? null : String(from.id) === selfId
 
 const quoted = (message: TgMessage, selfId: string | undefined): QuotedMessage => ({
   id: String(message.message_id),
-  senderId: message.from ? String(message.from.id) : null,
-  senderName: nameOf(message.from),
+  ...senderOf(message),
   timestamp: iso(message.date),
-  text: message.text ?? message.caption ?? "",
+  text: textOf(message),
   attachments: attachmentsOf(message),
-  outgoing: selfId === undefined || !message.from ? null : String(message.from.id) === selfId,
+  outgoing: wroteIt(message, selfId),
+})
+
+const originOf = (origin: TgOrigin): Pick<QuotedMessage, "id" | "senderId" | "senderName"> => {
+  switch (origin.type) {
+    case "user":
+      return { id: "", senderId: String(origin.sender_user.id), senderName: nameOf(origin.sender_user) }
+    case "chat":
+      return { id: "", senderId: String(origin.sender_chat.id), senderName: titleOf(origin.sender_chat) }
+    case "channel":
+      return { id: String(origin.message_id), senderId: String(origin.chat.id), senderName: titleOf(origin.chat) }
+    default:
+      return { id: "", senderId: null, senderName: origin.sender_user_name || null }
+  }
+}
+
+/** A forward's text is the message's own; a second copy would print twice. */
+const forwardOf = (origin: TgOrigin): QuotedMessage => ({
+  ...originOf(origin),
+  timestamp: iso(origin.date),
+  text: "",
+  attachments: [],
+  outgoing: null,
 })
 
 /** `selfId` is the bot's own id, when known, so `outgoing` says whether the bot wrote it. */
 export const toMessage = (message: TgMessage, selfId?: string): Message => {
-  const mapped: Message = {
+  const { message_thread_id: thread, forward_origin: origin } = message
+  // A message in a topic that answers nobody still comes as a reply to the message that made the topic.
+  const reply =
+    message.is_topic_message && message.reply_to_message?.message_id === thread ? undefined : message.reply_to_message
+  const poll = pollOf(message)
+  return {
     id: String(message.message_id),
     chatId: String(message.chat.id),
-    senderId: message.from ? String(message.from.id) : null,
-    senderName: nameOf(message.from),
+    ...senderOf(message),
+    ...(message.sender_chat ? { senderIsChat: true } : {}),
     timestamp: iso(message.date),
     editedAt: message.edit_date === undefined ? null : iso(message.edit_date),
-    text: message.text ?? message.caption ?? "",
-    outgoing: selfId === undefined || !message.from ? null : String(message.from.id) === selfId,
+    text: textOf(message),
+    outgoing: wroteIt(message, selfId),
     attachments: attachmentsOf(message),
-    replyTo: message.reply_to_message ? quoted(message.reply_to_message, selfId) : null,
-    forwardedFrom: null,
+    replyTo: reply ? quoted(reply, selfId) : null,
+    ...(reply ? { replyToId: String(reply.message_id) } : {}),
+    // A channel's post in its discussion group is that channel's own message: a rule against forwards must not take it.
+    forwardedFrom: origin && !message.is_automatic_forward ? forwardOf(origin) : null,
+    ...(message.is_topic_message && thread !== undefined ? { threadId: String(thread) } : {}),
     reactions: null,
+    ...(poll ? { providerMetadata: { poll } } : {}),
   }
-  if (message.reply_to_message) mapped.replyToId = String(message.reply_to_message.message_id)
-  return mapped
 }
 
 export const toChat = (chat: TgChat): Chat => ({
   id: String(chat.id),
-  title: chat.title ?? nameOf(chat),
+  title: titleOf(chat),
   kind: KINDS[chat.type] ?? "unknown",
   unreadCount: null,
   lastMessageAt: null,

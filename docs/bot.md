@@ -175,7 +175,9 @@ supergroups. Telegram's Bot API cannot list a chat's members or add people.
 ## What the bot kept
 
 Everything `tg sales bot watch` saw is kept on this computer, and these commands read it without
-asking Telegram. A person is an id, an `@username` or part of a name.
+asking Telegram. A person is an id, an `@username` or part of a name. A place, a contact card, a poll or a sticker is
+kept with what it holds; a kind without text or a file, such as a changed group title, is kept with its name in
+brackets: `[new_chat_title]`.
 
 ```sh
 tg sales bot messages list "Team"
