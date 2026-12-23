@@ -157,6 +157,104 @@ describe("the generated Telegram Bot API", () => {
   })
 })
 
+const bot = async (...args: string[]) => {
+  const streams = captureStreams()
+  const code = await run(["api-test", ...args, "--json"], { keyring, streams, tty: false, botFetch: fetchApi })
+  return { code, answer: streams.stdout.length > 0 ? JSON.parse(streams.stdout.join("")) : undefined }
+}
+
+const REACHED = ["chat_id", "new_owner_chat_id", "user_id"]
+const PEOPLE = operations.filter(
+  ({ effect, id, parameters }) =>
+    effect !== "read" &&
+    !["replaceManagedBotToken", "setManagedBotAccessSettings"].includes(id) &&
+    parameters.some(({ name }) => REACHED.includes(name)),
+)
+
+describe("the recipient list and native calls", () => {
+  it.each(PEOPLE)("**refuses $id to a person or a chat not on it**", async (operation) => {
+    await bot("config", "set", "--bot", `permissions.bot.api.${operation.command}`, "allow")
+    await bot("bot", "recipients", "add", "-100111")
+    const body = Object.fromEntries(
+      operation.parameters
+        .filter(({ required, name }) => required || REACHED.includes(name))
+        .map(({ name, schema }) => [name, REACHED.includes(name) ? 456 : fixtureValue(schema)]),
+    )
+    const path = join(mkdtempSync(join(tmpdir(), "api-body-")), "request.json")
+    writeFileSync(path, apiJson(body), { mode: 0o600 })
+
+    expect((await invoke([operation.command, "--body-file", path])).code).toBe(7)
+    expect(requests).toEqual([])
+  })
+
+  it("**lets a call reach a listed person**, by user_id or as a dialog, and names them in the journal", async () => {
+    await bot("bot", "recipients", "add", "user:456")
+    expect((await invoke(["verify-user", "--user-id", "456"])).code).toBe(0)
+    expect((await invoke(["send-chat-action", "--chat-id", "456", "--action", "typing"])).code).toBe(0)
+    const { answer } = await bot("bot", "sends", "list")
+    expect(answer.items.map((item: { chat_id: string }) => item.chat_id)).toEqual(["user:456", "user:456"])
+  })
+
+  it("asks about the chat, not the person, when a call names both", async () => {
+    await bot("bot", "recipients", "add", "-100111")
+    await bot("config", "set", "--bot", "permissions.bot.api.ban-chat-member", "allow")
+    expect((await invoke(["ban-chat-member", "--chat-id", "-100111", "--user-id", "456"])).code).toBe(0)
+  })
+})
+
+describe("the bot's local copy after native calls", () => {
+  it("**answers a message that went out even when the copy could not be kept**", async () => {
+    response = (method) =>
+      method === "getMe"
+        ? new Response(JSON.stringify({ ok: false, error_code: 502, description: "Bad Gateway" }), { status: 502 })
+        : ok(message(7, "hello"))
+    const { code, out, err } = await invoke(["send-message", "--chat-id", "-100111", "--text", "hello"])
+    expect(code, err).toBe(0)
+    expect(out).toContain("hello")
+    expect(err).toContain("not kept in the bot's local copy")
+  })
+
+  const from = { id: 123, is_bot: true, first_name: "Synthetic" }
+  const message = (id: number, text: string) => ({
+    message_id: id,
+    chat: { id: -100111, type: "supergroup", title: "Team" },
+    from,
+    date: 1_759_312_800,
+    text,
+  })
+  const kept = async () => {
+    const { answer } = await bot("bot", "messages", "list", "-100111", "--offline")
+    return answer.items.map((item: { id: string; text: string }) => [item.id, item.text])
+  }
+
+  it("**holds what they sent and edited, and drops what they deleted**", async () => {
+    await bot("config", "set", "--bot", "permissions.bot.api.delete-messages", "allow")
+    response = (method) =>
+      ok(
+        method === "getMe"
+          ? from
+          : method === "sendMessage"
+            ? message(7, "hello")
+            : method === "sendMediaGroup"
+              ? [message(8, "one"), message(9, "two")]
+              : method === "editMessageText"
+                ? { ...message(7, "hello again"), edit_date: 1_759_312_900 }
+                : true,
+      )
+    await invoke(["send-message", "--chat-id", "-100111", "--text", "hello"])
+    await invoke(["send-media-group", "--chat-id", "-100111", "--media", '[{"type":"photo","media":"a"}]'])
+    await invoke(["edit-message-text", "--chat-id", "-100111", "--message-id", "7", "--text", "hello again"])
+    expect(await kept()).toEqual([
+      ["7", "hello again"],
+      ["8", "one"],
+      ["9", "two"],
+    ])
+
+    expect((await invoke(["delete-messages", "--chat-id", "-100111", "--message-ids", "[7,8]"])).code).toBe(0)
+    expect(await kept()).toEqual([["9", "two"]])
+  })
+})
+
 const fixtureFile = join(mkdtempSync(join(tmpdir(), "api-contract-")), "fixture.bin")
 writeFileSync(fixtureFile, "synthetic")
 const fixtureValue = (node: SchemaNode, depth = 0): unknown => {

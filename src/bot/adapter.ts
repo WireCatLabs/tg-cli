@@ -11,15 +11,15 @@ import { formatMarkdown } from "../telegram/format-markdown.js"
 import {
   ADMIN_RIGHT_FIELDS,
   entitiesOf,
+  isMessage,
   PROMOTE_FIELDS,
   type TgAdmin,
   type TgChat,
-  type TgMessage,
   type TgUpdate,
   toAdmin,
   toChat,
   toEvent,
-  toMessage,
+  toWritten,
   UPDATE_TYPES,
   type User,
 } from "./map.js"
@@ -81,10 +81,8 @@ export const telegramBotAdapter = (transport: TelegramBotTransport): BotAdapter 
   }
   const written = async (method: string, params: Record<string, unknown>, file?: OutgoingFile) => {
     const answer = await transport.call(method, params, { reads: false, ...(file ? { file } : {}) })
-    if (typeof (answer as TgMessage).message_id !== "number") throw unreadable(method, 200, false)
-    // Sent as a chat, it still names the bot: cli-core takes the sender of a sent message for the bot's own id.
-    const { sender_chat: _, ...message } = answer as TgMessage
-    return toMessage(message, self)
+    if (!isMessage(answer)) throw unreadable(method, 200, false)
+    return toWritten(answer, self)
   }
 
   return {

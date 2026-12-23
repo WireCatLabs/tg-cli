@@ -172,6 +172,18 @@ export const toMessage = (message: TgMessage, selfId?: string): Message => {
   }
 }
 
+/**
+ * A message the bot wrote. Sent as a chat, it still names the bot: cli-core takes the sender of a sent message for the
+ * bot's own id.
+ */
+export const toWritten = ({ sender_chat: _, ...message }: TgMessage, selfId: string | undefined): Message =>
+  toMessage(message, selfId)
+
+export const isMessage = (value: unknown): value is TgMessage => {
+  const { message_id, chat } = (value ?? {}) as Partial<TgMessage>
+  return typeof message_id === "number" && typeof chat === "object"
+}
+
 export const toChat = (chat: TgChat): Chat => ({
   id: String(chat.id),
   title: titleOf(chat),

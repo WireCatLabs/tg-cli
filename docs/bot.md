@@ -348,10 +348,14 @@ for every file field of the call.
 Secret fields such as `secret_token` and `provider_token` use stdin or a JSON file readable
 only by its owner; they have no separate argument flags.
 
-Operations use `permissions.bot.api.<method>`, the bot's recipient list and its send journal.
+Operations use `permissions.bot.api.<method>`, the bot's recipient list and its send journal. The list covers the
+chat and the person a write names: `send-gift --user-id 4815162342` needs `user:4815162342` on it.
 Destructive actions ask by default. `get-updates` also asks: its offset can acknowledge or
 forget updates. An unanswered write is never retried automatically. This interface requires
 the messenger and refuses `--offline`.
+
+What a call sends, edits or deletes goes into the bot's local copy, as with `bot messages`. `copy-message`,
+`copy-messages` and `forward-messages` are not in it: Telegram answers them with message ids alone.
 
 `get-managed-bot-token` and `replace-managed-bot-token` require `--store-token <profile>`.
 The returned token goes only to the OS keyring and is never printed. The destination must
@@ -399,8 +403,8 @@ the server speaks for and which writing tools are on.
 
 Raw `bot api <operation>` tools need `permissions.bot.api: allow` (or `ask`); the default is `deny`, and
 `permissions.bot: allow` does not enable them. Discovery keeps these commands visible and names the
-missing permission when they are unavailable. These calls bypass the send guard and the recipient
-list. Enable them from a terminal only when the agent needs unrestricted Bot API calls:
+missing permission when they are unavailable. These calls keep to the bot's recipient list and go into its
+journal, but they reach every Bot API method. Enable them from a terminal only when the agent needs that:
 
 ```sh
 tg sales config set --bot permissions.bot.api allow

@@ -4,8 +4,11 @@ import type { ManifestOperation } from "@wirecat/cli-base/codegen/runtime"
 import {
   type ApiCommandInput,
   apiPlainJson,
+  type BotAdapter,
+  type BotContext,
   BotTokenStore,
   botContext,
+  botIdOf,
   ChatRegistry,
   checkApiBody,
   checkApiParameter,
@@ -24,6 +27,7 @@ import type { Command } from "commander"
 import { definitions } from "../bot/generated/definitions.js"
 import { operations } from "../bot/generated/manifest.js"
 import { schemas } from "../bot/generated/schemas.js"
+import { isMessage, toWritten } from "../bot/map.js"
 import { TELEGRAM_BOT } from "./bot.js"
 
 const defaults = {
@@ -36,6 +40,50 @@ const defaults = {
 }
 const keyOf = (operation: ManifestOperation) => `bot.api.${operation.command}`
 const contextOf = (command: Command) => botContext(command.parent ?? command, TELEGRAM_BOT)
+
+/** Here `user_id` is a bot this one manages, not a person it reaches. */
+const NAMES_A_BOT = new Set(["replaceManagedBotToken", "setManagedBotAccessSettings"])
+
+/**
+ * Whom a write reaches, in the words the recipient list has for them. A dialog's chat id is the person's id, and
+ * `bot recipients add` keeps a person as `user:<id>`.
+ */
+const recipientOf = (context: BotContext, operation: ManifestOperation, value: Record<string, unknown>) => {
+  const reached =
+    value.chat_id ?? value.new_owner_chat_id ?? (NAMES_A_BOT.has(operation.id) ? undefined : value.user_id)
+  if (reached === undefined) return null
+  const id = String(reached)
+  return context.recipients().list({ id: `user:${id}` }).items.length > 0 ? `user:${id}` : id
+}
+
+/** The bot's own copy after a native write, as `bot messages` leaves it. */
+const keepWritten = async (
+  context: BotContext,
+  adapter: BotAdapter,
+  operation: ManifestOperation,
+  value: Record<string, unknown>,
+  result: unknown,
+) => {
+  const messages = [result].flat().filter(isMessage)
+  const deletes = operation.id === "deleteMessage" || operation.id === "deleteMessages"
+  if (messages.length === 0 && !deletes) return
+  const botId = await botIdOf(context, adapter)
+  const { warn } = context.renderer
+  if (deletes)
+    await context.copy.forget(
+      botId,
+      String(value.chat_id),
+      [value.message_id ?? value.message_ids].flat().map(String),
+      warn,
+    )
+  else
+    await context.copy.keep(
+      botId,
+      messages.map((message) => toWritten(message, botId)),
+      "send",
+      warn,
+    )
+}
 
 export const telegramBotApiCommand = (): Command => {
   const group = generatedApiCommand({
@@ -135,11 +183,17 @@ export const telegramBotApiCommand = (): Command => {
                     operationId: newOperationId(),
                     key: keyOf(operation),
                     kind: "message",
-                    chatId: prepared.value.chat_id === undefined ? null : String(prepared.value.chat_id),
+                    chatId: recipientOf(context, operation, prepared.value),
                   },
                   call,
                 )
+          // Answered first: the write is done, and a copy that fails must not read as a failed write.
           context.renderer.result(result)
+          if (operation.effect !== "read")
+            await keepWritten(context, adapter, operation, prepared.value, result).catch((error: unknown) => {
+              const why = error instanceof Error ? error.message : String(error)
+              context.renderer.warn(`done, but not kept in the bot's local copy: ${why}`)
+            })
         } finally {
           await adapter.close()
         }
