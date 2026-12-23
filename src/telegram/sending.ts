@@ -76,7 +76,11 @@ const READ = /^[a-z]+\.(get|search|check|resolve)[A-Z]/
 // A callback answer presses a bot's button; views with `increment` count a view.
 const NOT_READ = new Set(["messages.getBotCallbackAnswer", "messages.getMessagesViews"])
 
-const isRead = (method: string): boolean => READ.test(method) && !NOT_READ.has(method)
+const isRead = (request: tl.TlObject): boolean =>
+  READ.test(request._) &&
+  !NOT_READ.has(request._) &&
+  // A post search that may spend Stars. Telegram's docs do not say that a repeat of a paid one is free.
+  !(request._ === "channels.searchPosts" && request.allowPaidStars !== undefined)
 
 /**
  * Telegram may have applied a write it answers with an internal error (500, -500, -503), and mtcute retries those
@@ -86,7 +90,7 @@ const isRead = (method: string): boolean => READ.test(method) && !NOT_READ.has(m
 const internalErrors = (): RpcCallMiddleware => {
   const reads = networkMiddlewares.internalErrorsHandler({})
   const writes = networkMiddlewares.internalErrorsHandler({ maxRetries: 0 })
-  return (context, next) => (isRead(context.request._) ? reads : writes)(context, next)
+  return (context, next) => (isRead(context.request) ? reads : writes)(context, next)
 }
 
 export const middlewaresOf = (

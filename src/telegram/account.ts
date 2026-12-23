@@ -1,5 +1,5 @@
 import { type MessengerAdapter, uploadBlob } from "@wirecat/cli-core"
-import type { Feature } from "./feature.js"
+import { type Feature, stepsOf } from "./feature.js"
 import { type Account, toAccount } from "./map.js"
 
 export interface FrozenStanding {
@@ -77,16 +77,25 @@ export const updateProfile = (
   const what = photo
     ? "the profile may have changed; repeating it is safe for the name and bio, but puts the photo up again"
     : "the profile may have changed — repeating it is safe"
-  return feature.write(what, async () => {
+  return feature.call(async () => {
+    const step = stepsOf(feature)
     if (firstName !== undefined || lastName !== undefined || description !== undefined) {
-      await feature.client.updateProfile({
-        ...(firstName === undefined ? {} : { firstName }),
-        ...(lastName === undefined ? {} : { lastName }),
-        ...(description === undefined ? {} : { bio: description }),
-      })
+      await step(
+        () =>
+          feature.client.updateProfile({
+            ...(firstName === undefined ? {} : { firstName }),
+            ...(lastName === undefined ? {} : { lastName }),
+            ...(description === undefined ? {} : { bio: description }),
+          }),
+        { did: "the name and bio are set", lost: what },
+      )
     }
-    if (photo) await feature.client.setMyProfilePhoto({ type: "photo", media: await uploadBlob(photo.source) })
-    const user = await feature.client.getMe()
+    if (photo)
+      await step(
+        async () => feature.client.setMyProfilePhoto({ type: "photo", media: await uploadBlob(photo.source) }),
+        { did: "the photo is up", lost: what },
+      )
+    const user = await step(() => feature.client.getMe())
     return { ...toAccount(user), phone: user.phoneNumber }
   })
 }

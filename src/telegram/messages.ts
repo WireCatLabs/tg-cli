@@ -163,7 +163,7 @@ export const searchMessages = (
     const chats = new Map(page.map((message) => [String(message.chat.id), peerToChat(message.chat)]))
     return {
       items: page.map((message) => remoteHit(message, "remote_fetch")),
-      hasMore: page.length === limit,
+      hasMore: found.messages.length === limit,
       chats: [...chats.values()],
     }
   })
