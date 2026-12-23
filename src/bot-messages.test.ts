@@ -19,6 +19,8 @@ let refusing: string | undefined
 let pages: unknown[][]
 let stop: AbortController
 let webhook: string
+let broken: boolean
+let refusedFrom: number
 let sentAs: typeof GROUP | undefined
 
 const ok = (result: unknown) => new Response(JSON.stringify({ ok: true, result }))
@@ -45,7 +47,8 @@ const telegram: FetchLike = async (url, init) => {
       }),
     )
   }
-  if (method === refusing) {
+  const deletes = requests.filter((request) => request.method === "deleteMessages").length
+  if (method === refusing || (method === "deleteMessages" && deletes >= refusedFrom)) {
     return new Response(JSON.stringify({ ok: false, error_code: 400, description: "Bad Request: not enough rights" }))
   }
   const chat = String(params.chat_id).startsWith("-")
@@ -76,7 +79,7 @@ const telegram: FetchLike = async (url, init) => {
     case "getMe":
       return ok(BOT)
     case "sendMessage":
-      return ok(message(params.text))
+      return ok(broken ? true : message(params.text))
     case "sendDocument":
     case "sendPhoto":
       return ok({
@@ -138,6 +141,8 @@ beforeEach(async () => {
   pages = []
   stop = new AbortController()
   webhook = ""
+  broken = false
+  refusedFrom = Number.POSITIVE_INFINITY
   sentAs = undefined
   await tg(["sales", "bot", "auth", "set"], TOKEN)
   await tg(["sales", "bot", "chats", "show", String(GROUP.id)])
@@ -187,6 +192,39 @@ describe("tg bot messages send", () => {
     expect((await tg(["sales", "bot", "messages", "send", "Team", "as the group", "--json"])).code).toBe(0)
     const kept = await tg(["sales", "bot", "messages", "list", "Team", "--offline", "--json"])
     expect(kept.answer.items).toMatchObject([{ text: "as the group", sender_id: String(BOT.id) }])
+  })
+
+  it("**puts the buttons under the message**, a file's included, and knows the message as the bot's own", async () => {
+    const buttons = ["--button", "Yes=yes-1", "--button", "No=a=b"]
+    const reply_markup = {
+      inline_keyboard: [
+        [
+          { text: "Yes", callback_data: "yes-1" },
+          { text: "No", callback_data: "a=b" },
+        ],
+      ],
+    }
+    const sent = await tg(["sales", "bot", "messages", "send", "Team", "Coming?", ...buttons, "--json"])
+    expect(requests.at(-1)?.params).toMatchObject({ text: "Coming?", reply_markup })
+    expect(sent.answer.item.message.outgoing).toBe(true)
+
+    const path = join(mkdtempSync(join(tmpdir(), "tg-bot-file-")), "report.pdf")
+    writeFileSync(path, "%PDF")
+    await tg(["sales", "bot", "messages", "send", "Team", "Coming?", "--file", path, ...buttons])
+    expect(JSON.parse(String(requests.at(-1)?.params.reply_markup))).toEqual(reply_markup)
+
+    await tg(["sales", "bot", "messages", "edit", "Team", "500", "Coming today?", ...buttons])
+    expect(requests.at(-1)?.params).toMatchObject({ message_id: 500, reply_markup })
+    await tg(["sales", "bot", "messages", "edit", "Team", "500", "Closed", "--no-buttons"])
+    expect(requests.at(-1)?.params).toMatchObject({ reply_markup: { inline_keyboard: [] } })
+  })
+
+  it("**calls a send Telegram answered without the message an unknown outcome**", async () => {
+    broken = true
+    const sent = await tg(["sales", "bot", "messages", "send", "Team", "hi", "--json"])
+    expect(JSON.parse(sent.err.split("\n").at(-1) ?? "").error).toMatchObject({ code: "outcome_unknown" })
+    const journal = await tg(["sales", "bot", "sends", "list", "--json"])
+    expect(journal.answer.items[0]).toMatchObject({ outcome: "outcome_unknown" })
   })
 
   it("**names the supergroup a group became** in the error, so a script can retry there", async () => {
@@ -316,6 +354,17 @@ describe("tg bot messages edit, delete, pin", () => {
     await tg(["sales", "bot", "messages", "delete", "Team", ...ids, "--allow-dangerous"])
 
     expect(requests.map(({ params }) => (params.message_ids as number[]).length)).toEqual([100, 100, 50])
+  })
+})
+
+describe("tg bot messages delete that stops part way", () => {
+  it("**names the messages that are gone**", async () => {
+    const ids = Array.from({ length: 101 }, (_, at) => String(at + 1))
+    refusedFrom = 2
+    const stopped = await tg(["sales", "bot", "messages", "delete", "Team", ...ids, "--json"])
+    const { error } = JSON.parse(stopped.err.split("\n").at(-1) ?? "")
+    expect(error.message).toContain("deleted the first 100 of 101 messages")
+    expect(error.details.deleted).toEqual(ids.slice(0, 100))
   })
 })
 

@@ -57,6 +57,25 @@ describe("a Bot API write whose outcome is not known", () => {
     }
   })
 
+  it("**a write whose 200 is not Telegram's envelope is outcome_unknown, a read's is invalid_response**", async () => {
+    for (const body of ["<html>Welcome</html>", "", "{}", "null", '{"ok":true}']) {
+      const api = telegram(() => new Response(body))
+      const transport = new TelegramBotTransport({ token: TOKEN, fetch: api.fetch })
+
+      const write = await failureOf(transport.call("sendMessage", {}, { reads: false }))
+      expect(write, body).toMatchObject({ code: "outcome_unknown", details: { retryable: false } })
+      expect((await failureOf(transport.call("getChat"))).code, body).toBe("invalid_response")
+      expect(api.calls).toEqual(["sendMessage", "getChat"])
+    }
+  })
+
+  it("**a gateway's 4xx page is no unknown outcome**: nothing went on to Telegram", async () => {
+    const api = telegram(html(413))
+    const transport = new TelegramBotTransport({ token: TOKEN, fetch: api.fetch })
+
+    expect((await failureOf(transport.call("sendMessage", {}, { reads: false }))).code).toBe("invalid_response")
+  })
+
   it("**a write a cancel cuts is outcome_unknown, never cancelled**", async () => {
     const stop = new AbortController()
     const api = telegram(() => {
