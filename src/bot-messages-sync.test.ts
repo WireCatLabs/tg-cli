@@ -140,6 +140,24 @@ describe("tg bot messages sync", () => {
     expect(personalClose).toHaveBeenCalledOnce()
   })
 
+  it("**says why the personal session could not name the newest**, and how to do without it", async () => {
+    const personalClose = vi.fn(async () => {})
+    const failed = await tg(["sales", "bot", "messages", "sync", CHAT, "--json"], {
+      adapter: () =>
+        scripted({
+          history: async () => {
+            throw new CliError("authentication_error", "not logged in", { reason: "login.revoked" })
+          },
+          close: personalClose,
+        }),
+    })
+    expect(failed.code).toBe(4)
+    expect(JSON.parse(failed.err)).toMatchObject({
+      error: { code: "authentication_error", message: expect.stringMatching(/not logged in.*--until-id/) },
+    })
+    expect(personalClose).toHaveBeenCalledOnce()
+  })
+
   it("asks for a link when neither account knows the newest, and closes the reader on failure", async () => {
     const failed = await tg(["sales", "bot", "messages", "sync", CHAT, "--json"])
     expect(failed.code).toBe(2)

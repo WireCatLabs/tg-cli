@@ -99,6 +99,20 @@ describe("session start", () => {
     expect(opened.urls).toEqual([])
   })
 
+  it("**is a run that `runs show` finds** by the id in its answer", async () => {
+    const environment = {
+      env: { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h" },
+      adapter: () => loginAdapter({}),
+    }
+    const { code, stdout } = await tg(["session", "start", "--json", "--record"], environment)
+    expect(code).toBe(0)
+    const { run_id } = JSON.parse(stdout.join("")).meta
+
+    const shown = await tg(["runs", "show", run_id, "--json=run_id,command"], environment)
+    expect(shown.code, shown.stderr.join("")).toBe(0)
+    expect(JSON.parse(shown.stdout.join("")).item).toMatchObject({ command: "session start" })
+  })
+
   it("says until when the QR code is valid in the computer's zone, and names it", async () => {
     vi.stubEnv("TZ", "Asia/Vladivostok")
     const { code, stderr } = await tg(["session", "start", "--json"], {
@@ -470,6 +484,33 @@ describe("session end", () => {
     expect(seen.loggedOut).toBe(true)
     expect(existsSync(path) || existsSync(`${path}-wal`)).toBe(false)
   })
+
+  it.each(["login.revoked", "login.duplicated"])(
+    "**forgets a session Telegram already ended** (%s), and keeps one it could not reach",
+    async (reason) => {
+      const path = sessionFile("revoked")
+      mkdirSync(dirname(path), { recursive: true })
+      writeFileSync(path, "")
+      const end = (error: CliError) =>
+        tg(["revoked", "session", "end", "--json"], {
+          env: { ...process.env, WCTG_API_ID: "1", WCTG_API_HASH: "h" },
+          adapter: () =>
+            scripted({
+              logout: async () => {
+                throw error
+              },
+            }),
+        })
+
+      expect((await end(new CliError("network_error", "cannot reach Telegram"))).code).not.toBe(0)
+      expect(existsSync(path)).toBe(true)
+
+      const { code, stdout } = await end(new CliError("authentication_error", "ended", { reason }))
+      expect(code).toBe(0)
+      expect(JSON.parse(stdout[0] ?? "").item).toEqual({ profile: "revoked", ended: true })
+      expect(existsSync(path)).toBe(false)
+    },
+  )
 
   // serve offers no relay on Windows.
   it.skipIf(process.platform === "win32")(

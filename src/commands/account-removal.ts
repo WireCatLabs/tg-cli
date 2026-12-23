@@ -11,7 +11,8 @@ import { resolveProxy } from "../telegram/proxy.js"
 const SUFFIXES = ["", "-wal", "-shm"]
 
 /** Telegram already ended this login: there is nothing left to log out of. */
-const alreadyEnded = (error: unknown) => error instanceof CliError && error.details?.reason === "login.revoked"
+export const alreadyEnded = (error: unknown) =>
+  error instanceof CliError && ["login.revoked", "login.duplicated"].includes(String(error.details?.reason))
 
 const logOut = async (profile: string, sessionPath: string, context: Parameters<AccountRemoval["signOut"]>[1]) => {
   const { env, keyring } = context
