@@ -490,7 +490,7 @@ describe("the send guard in front of the other writes", () => {
         })
       },
     })
-    const { error } = await tg(["g-admin", "chats", "create", "Plans", "Ivan", "--json"], adapter)
+    const { error } = await tg(["g-partly", "chats", "create", "Plans", "Ivan", "--json"], adapter)
     expect(error.details).toMatchObject({
       chat_id: "-100701",
       done: ["group -100701 is made"],
