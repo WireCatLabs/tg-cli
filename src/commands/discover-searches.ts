@@ -286,7 +286,6 @@ const runSubcommand = (searches: Command) =>
                 listed++
               }
             }
-            if (options.new) saved.report([...found.values()])
           } finally {
             if (shared) await (await shared.catch(() => undefined))?.close().catch(() => {})
           }
@@ -343,6 +342,9 @@ const runSubcommand = (searches: Command) =>
               )
               .join(""),
         )
+        // Only once printed: a post marked as listed is never listed again, so a failed print would lose it.
+        if (options.new && answer.found.length > 0)
+          await withDiscovery(this, context, false, async (tools) => (await openSearches(tools)).report(answer.found))
         if (answer.searched === 0 && context.format === "pretty")
           context.renderer.note("no discover searches saved — `discover searches create <name> <topic>` saves one")
         else if (items.length === 0 && context.format === "pretty")
