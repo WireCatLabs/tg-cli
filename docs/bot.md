@@ -215,6 +215,7 @@ tg sales bot messages sync -1001234567890 --last 200 --pause 1s
 `--until-id` starts at that message, given as its t.me link, inclusive, and must name the same chat. Without it, the command
 uses the newest message the bot has kept for the chat. If there is none, it reads the newest from
 the same profile's personal session, if it has one. If neither knows a number, it exits with code `2` and asks for `--until-id`.
+If the personal session cannot answer, for example because its login ended, the command fails with that error.
 It uses the profile's own Telegram app credentials (`api_id` and `api_hash`), never another profile's;
 `WCTG_API_ID` and `WCTG_API_HASH` also work. No personal login is made.
 

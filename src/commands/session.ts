@@ -32,6 +32,7 @@ import { SHELL_OVERRIDES } from "../contract-overrides.js"
 import { usesOwnersSession } from "../paths.js"
 import { type ApiCredentials, parseApiHash, parseApiId } from "../telegram/credentials.js"
 import { MY_TELEGRAM, registerApp } from "../telegram/registration.js"
+import { alreadyEnded } from "./account-removal.js"
 import { type CommandContext, type Environment, forCommand, TELEGRAM } from "./context.js"
 
 /** `field` names the question for a window that answers it (`--answer-stdin`). */
@@ -288,13 +289,15 @@ const sessionCommandDefinition = () => {
       const context = forCommand(this)
       refuseCommandName(context.profile, commandWords(rootOf(this)), "tg")
       const { app, sms, answerStdin } = this.opts<{ app: "browser" | "auto"; sms?: boolean; answerStdin?: boolean }>()
-      const answer = await startSession(context, {
-        command: `tg ${asFirstWord(context.profile)}session start`,
-        method,
-        app,
-        ...(sms ? { sms } : {}),
-        answers: answerStdin === true,
-      })
+      const answer = await context.run(() =>
+        startSession(context, {
+          command: `tg ${asFirstWord(context.profile)}session start`,
+          method,
+          app,
+          ...(sms ? { sms } : {}),
+          answers: answerStdin === true,
+        }),
+      )
       if (context.format === "pretty") context.streams.data(loggedIn(answer, context.env))
       else {
         const { appKeys, alreadyLoggedIn, account, ...rest } = answer
@@ -342,7 +345,11 @@ const sessionCommandDefinition = () => {
         )
         return
       }
-      await context.withTelegram((telegram) => telegram.logout())
+      await context.withTelegram((telegram) =>
+        telegram.logout().catch((error: unknown) => {
+          if (!alreadyEnded(error)) throw error
+        }),
+      )
       forget()
       printItem(context, { profile: context.profile, ended: true })
     })

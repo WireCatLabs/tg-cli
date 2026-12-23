@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs"
-import { CliError } from "@wirecat/cli-base"
+import { CliError, isCliError } from "@wirecat/cli-base"
 import {
   type BotMcp,
   type BotMessenger,
@@ -105,8 +105,16 @@ export const TELEGRAM_BOT: BotMessenger = {
               })
           track?.(personal)
           return (await personal.history?.(chat, { limit: 1 }))?.items[0]?.id
-        } catch {
-          return undefined
+        } catch (error) {
+          if (!isCliError(error)) throw error
+          // The owner's account is not in that chat: it knows no newest message, as documented.
+          if (error.code === "not_found" || error.code === "permission_error") return undefined
+          throw new CliError(
+            error.code,
+            `this profile's personal session could not say what the chat's newest message is: ${error.message}. ` +
+              "Give --until-id <message link> to do without it",
+            error.details,
+          )
         } finally {
           await personal?.close()
         }
