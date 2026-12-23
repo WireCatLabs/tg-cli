@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { CliError } from "@wirecat/cli-base"
 import { type AccountRemoval, checkWords } from "@wirecat/cli-core"
 import { resolveSettings } from "../app.js"
+import { DiscoveryDb, discoveryPath } from "../discover/db.js"
 import { APP, isolated, pathsFor, sessionFile, usesOwnersSession } from "../paths.js"
 import type { Check } from "../telegram/adapter.js"
 import { apiCredentials } from "../telegram/credentials.js"
@@ -52,6 +53,19 @@ export const TELEGRAM_REMOVAL: AccountRemoval = {
       accounts: [`${profile}:api`, `proxy:profile:${profile}`],
     },
   ],
+  sharedData: ({ account }, { env }) => {
+    const path = discoveryPath(env)
+    if (!existsSync(path)) return []
+    const forget = async () => {
+      const found = await DiscoveryDb.open(path)
+      try {
+        found.forgetAccount(account)
+      } finally {
+        found.close()
+      }
+    }
+    return [{ path, forget }]
+  },
   stateFiles: (profile, { env }) =>
     usesOwnersSession(profile, env) ? [] : [join(pathsFor(env).state, "bots", profile)],
 }
