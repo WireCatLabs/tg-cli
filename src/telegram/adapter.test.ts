@@ -651,9 +651,12 @@ describe("reading", () => {
     expect((await adapter.chats({ offset: 0 })).items).toHaveLength(4)
   })
 
-  it("pages through every chat in one walk of the dialogs, not a walk per page", async () => {
+  it("pages through every chat in one walk of the dialogs, not a walk per page, and one look at the top", async () => {
     const { adapter, client } = await open()
-    client.dialogs = Array.from({ length: 350 }, (_, index) => dialog(group(-(index + 1), `chat ${index + 1}`)))
+    const newest = Date.parse("2026-09-27T10:00:00.000Z")
+    client.dialogs = Array.from({ length: 350 }, (_, index) =>
+      dialog(group(-(index + 1), `chat ${index + 1}`), new Date(newest - index * 60_000).toISOString()),
+    )
 
     const ids: string[] = []
     for (let offset = 0; ; ) {
@@ -664,8 +667,8 @@ describe("reading", () => {
     }
 
     expect(new Set(ids).size).toBe(350)
-    expect(client.calls.filter((call) => call.method === "iterDialogs")).toHaveLength(1)
-    expect(client.dialogsPulled).toBe(350)
+    expect(client.calls.filter((call) => call.method === "iterDialogs")).toHaveLength(2)
+    expect(client.dialogsPulled).toBe(352)
   })
 
   it("walks again from the top when a listing starts over or jumps", async () => {
