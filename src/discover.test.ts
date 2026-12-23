@@ -2,8 +2,9 @@ import { existsSync, mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { CliError, captureStreams, memoryKeyring } from "@wirecat/cli-base"
-import { type CacheDatabase, openCache } from "@wirecat/cli-core"
+import { type CacheDatabase, DEFAULT_PACE, openCache, Pacer, pacePathFor } from "@wirecat/cli-core"
 import { describe, expect, it } from "vitest"
+import { TG } from "./app.js"
 import type { OpenPostEmbedder } from "./discover/meaning.js"
 import type { DiscoveryTelegram, PublicChat } from "./discover/port.js"
 import { run } from "./program.js"
@@ -124,6 +125,7 @@ const setUp = (postEmbedder: OpenPostEmbedder = noModel) => {
     WCTG_STATE_DIR: join(root, "state"),
     WCTG_API_ID: "1",
     WCTG_API_HASH: "h",
+    WCTG_REQUESTS_PER_MINUTE: "0",
   }
   const calls: Calls = {}
   const fetched: string[] = []
@@ -355,6 +357,31 @@ describe("tg <profile> discover chats", () => {
     expect(calls.searchPublic).toBe(1)
     expect(second.stderr).toMatch(/wait until/)
     expect(second.items.map((item: { username: string }) => item.username)).toContain("design_jobs_vlc")
+  })
+
+  it("**asks nothing while Telegram's wait holds the profile**, whichever command met it", async () => {
+    const { calls, env, answer, sync } = setUp()
+    await sync()
+    env.WCTG_REQUESTS_PER_MINUTE = "60"
+    await new Pacer(pacePathFor(TG, "default", env), DEFAULT_PACE).holdFor(3_600_000)
+
+    const found = await answer(["default", "discover", "chats", "дизайнер", "--max-pages", "0"])
+    expect(calls).toEqual({})
+    expect(found.missing?.[0]?.why).toMatch(/has to wait \d+ s more/)
+  })
+
+  it("**holds the profile's other commands after a long wait of its own**", async () => {
+    const { calls, env, tg, answer, sync } = setUp()
+    await sync()
+    env.WCTG_REQUESTS_PER_MINUTE = "60"
+    const flooding = fakeTelegram(calls, {
+      searchPublic: async () => {
+        throw new CliError("rate_limited", "Telegram asks to wait 3600 s", { retry_after_ms: 3_600_000 })
+      },
+    })
+    await answer(["default", "discover", "chats", "дизайнер", "--max-pages", "0"], flooding)
+
+    expect((await tg(["default", "chats", "list", "--json"])).code).toBe(8)
   })
 
   it("sits out a short wait once, then goes on", async () => {
