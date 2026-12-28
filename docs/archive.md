@@ -384,9 +384,11 @@ refused.
 
 `tg personal serve` listens until stopped and saves every new message, edit, deletion and reaction. When it
 starts, it first catches up on what arrived while it was down. After a long downtime Telegram can call the gap
-too long to send, so 30 seconds after connecting `serve` also reads back each chat that has newer messages than the
-store held when it started: at most 7 days back, 500 messages a chat and 5 minutes in all. After more than a week
-offline, or for a very busy chat, run `tg personal messages sync --all` once. An empty store is left to that command.
+too long to send, and a `tg personal watch` run in between moves the point Telegram sends from. So 30 seconds after
+connecting `serve` also reads each chat with newer messages back to where its history was last read without a gap: at
+most 7 days back, 500 messages a chat and 5 minutes in all. What a limit leaves, the next start goes on with. Edits and
+deletions made while `serve` was down are not always sent again, and reading history back does not show a deletion.
+After more than a week offline, run `tg personal messages sync --all` once. An empty store is left to that command.
 One `serve` runs per profile; a second one is refused. **Nothing starts it for you.**
 
 `tg personal watch` is different: it prints new messages from now on, and does not catch up on what it missed
